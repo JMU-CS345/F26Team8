@@ -1,24 +1,44 @@
 
-const PLAYER_SIZE = 64;
+const PLAYER_SIZE = 128;
 const PLAYER_SPEED = 5;
 const DOOR_WIDTH = 180;
 
 let element = "";
+let advance = 0;
 // Collision dimensions are independent from the rendered sprite size.
 const PLAYER_HITBOX_WIDTH = 42;
 const PLAYER_HITBOX_HEIGHT = 34;
 const PLAYER_HITBOX_OFFSET_Y = 10;
 
 class Character {
-  constructor(img) {
-    this.img = img;
+  constructor(fireImages, iceImages, grassImages) {
+    //this.img = img;
     this.element = element;
-    
+    this.fireImages = fireImages;
+    this.iceImages = iceImages;
+    this.grassImages = grassImages;
+    this.casting = false;
     this.x = 450;
     this.y = 450;
 
     this.size = PLAYER_SIZE;
-    
+
+
+    this.direction = 1;
+    this.action = "idle";
+    this.prevAction = "";
+    //Desired framerate = 100 (10 fps)
+    this.durations = [100];
+    this.currentFrame = 0;
+    this.lastframeUpdate = 0;
+    this.casting = false;
+
+    // intentionally left blank
+    this.spell1 = "";
+    this.spell2 = "";
+    this.spell3 = "";
+    this.spell4 = "";
+    this.spell5 = "";
     this.setClassStats();
 
     this.hitbox = {
@@ -31,21 +51,272 @@ class Character {
 
     this.currentRoom = null;
   }
+  // Updates current animation and direction of character
+  update(){
+    this.updateMovement();
+    this.updateActions();
+    this.fixDurations();
+  }
+  
+  updateSpells(){
+
+  }
+  // Displays character changes
+  display(){
+    push();
+    imageMode(CENTER);
+    translate(this.x, this.y);
+    scale(this.direction, 1);
+    this.playAnimation();
+    pop();
+  }
+  
+
+  fixDurations(){
+    if (this.action != this.prevAction){
+      this.currentFrame = 0;
+      this.durations =[];
+
+      switch (this.action) {
+        case "idle":
+          this.durations = [100];
+          break;
+        case "motion":
+          this.durations = Array(4).fill(100);
+          break;
+        case "Spell1":
+          switch (this.element){
+            case "fire":
+              this.durations = Array(5).fill(80);
+              break;
+            case "ice":
+              this.durations = Array(8).fill(100);
+              break;
+            case "grass":
+              this.durations = Array(11).fill(70);
+              break;
+          }
+          break;
+        case "Spell2":
+          switch (this.element){
+            case "fire":
+              this.durations = [90,90,90,90,90,90,90,90,90,100,100,100,100]
+              break;
+            case "ice":
+              this.durations = Array(15).fill(100);
+              break;
+            case "grass":
+              this.durations = [100,100,100,100,100,80,80,80,80,80,80];
+              break;
+          }
+          break;
+        case "Spell3":
+          switch (this.element){
+            case "fire":
+              this.durations = [100,100,100,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80];
+              break;
+            case "ice":
+              this.durations = Array(15).fill(80);
+              break;
+            case "grass":
+              this.durations = Array(20).fill(80);
+              break;
+          }
+          break;
+        case "Spell4":
+          switch (this.element){
+            case "fire":
+              this.durations = Array(8).fill(80);
+              break;
+            case "ice":
+              this.durations = Array(9).fill(100);
+              break;
+            case "grass":
+              this.durations = [100,100,100,100,100,100,100,100,100, 80,80,80,80,80,80,80,100, 100,100];
+              break;
+          }
+          break;
+        case "Spell5":
+          switch (this.element){
+            case "fire":
+              this.durations = Array(17).fill(100);
+              break;
+            case "ice":
+              this.durations = Array(9).fill(60);
+              break;
+            case "grass":
+              this.durations = Array(12).fill(80);
+              break;
+          }
+          break;
+      }
+
+      this.prevAction = this.action;
+      this.lastframeUpdate = millis();
+    }
+  }
+  //Animation Controller
+  playAnimation(){
+    
+    if (this.durations.length === 0){
+      return;
+    }
+    let duration = this.durations[this.currentFrame];
+
+    if (millis() - this.lastframeUpdate >= duration) {
+    this.currentFrame++;
+
+    if (this.currentFrame >= this.durations.length){
+      if (this.action.startsWith("Spell")){
+        this.casting = false;
+        this.action ="idle";
+      } else {
+        this.currentFrame = 0;
+      }
+      
+      
+    }
+    this.lastframeUpdate = millis();
+    console.log("Action:", this.action);
+    console.log("Element:", this.element);
+    console.log("Durations:", this.durations);
+  }
+    
+
+  // Switches Character display based on animation state for spells atm
+    switch (this.action){
+      case "idle":
+        image(this.img, 0, 0, this.size, this.size, 0, 0, 64);
+        break;
+      case "motion":
+        advance = this.currentFrame * 64;
+        image(this.img, 0, 0,this.size, this.size, advance + 64, 0, 64, 64);
+
+        break;
+      case "Spell1":
+        switch (this.element){
+          case "fire":
+            advance = this.currentFrame * 43;
+            //      src      posx posy sizex       sizey, xloc,   y loc
+            image(this.spell1, 15, 1, 86, 126, advance, 0, 43.1, 63);
+            break;
+          case "ice":
+            advance = this.currentFrame * 54;
+            image(this.spell1, 26, 1, 108, 126, advance, 0, 54, 63);
+            break;
+          case "grass":
+            advance = this.currentFrame * 74;
+            image(this.spell1, 46, 1, 148, 126, advance, 0, 74, 63);
+            break;
+        }
+        break;
+      case "Spell2":
+        switch (this.element){
+          case "fire":
+            advance = this.currentFrame * 127;
+            //      src      posx posy sizex       sizey, xloc,   y loc
+            image(this.spell2, -1, -5, 254, 254, advance, 0, 127, 127);
+            break;
+          case "ice":
+            advance = this.currentFrame * 64;
+            image(this.spell2, 36, 1,this.size, 126, advance, 0, 64);
+            break;
+          case "grass":
+            advance = this.currentFrame * 107;
+            image(this.spell2, 79, 1, 214, 126, advance, 0, 107, 63);
+            break;
+        }
+        break;
+      case "Spell3":
+        switch (this.element){
+          case "fire":
+            advance = this.currentFrame * 120;
+            image(this.spell3, 92, 1, 240, 126, advance, 0, 120, 63);
+            break;
+          case "ice":
+            advance = this.currentFrame * 136;
+            image(this.spell3, 108, 1, 272, 126, advance, 0, 136, 69);
+            break;
+          case "grass":
+            advance = this.currentFrame * 86;
+            image(this.spell3, 58, 1, 172, 126, advance, 0, 86, 63);
+            break;
+        }
+        break;
+      case "Spell4":
+        switch (this.element){
+          case "fire":
+            advance = this.currentFrame * 152;
+            image(this.spell4, 124, 1, 304, 126, advance, 0, 152, 63);
+            break;
+          case "ice":
+            advance = this.currentFrame * 95;
+            image(this.spell4, 67, -5,190, 138, advance, 0, 95, 69);
+            break;
+          case "grass":
+            advance = this.currentFrame * 78;
+            image(this.spell4, 50, 1, 156, 126, advance, 0, 78, 63);
+            break;
+        }
+        break;
+      case "Spell5":
+        switch (this.element){
+          case "fire":
+            advance = this.currentFrame * 39;
+            image(this.spell5, 11, 1,78, 126, advance, 0, 39, 63);
+            break;
+          case "ice":
+            advance = this.currentFrame * 90;
+            image(this.spell5, 62, -1,180, 154, advance, 0, 90, 77);
+            break;
+          case "grass":
+            advance = this.currentFrame * 52;
+            image(this.spell5, 24, 1, 104, 126, advance, 0, 52, 63);
+            break;
+        }
+
+    }
+  }
+  // DO NOT DELETE THIS PLEASE
+  keyReleased(){
+    if (key === LEFT_ARROW && this.action == "motion"){
+      this.action = "idle";
+    }
+    if (key === RIGHT_ARROW && this.action == "motion"){
+      this.action = "idle";
+    }
+  }
 
   // Set's the player's stats to match their class (element)
   setClassStats() {
+    this.element = element;
     switch (element) {
       case "fire":
         console.log("You are a fire mage!")
-        this.img = fireImg;
+        this.img = this.fireImages[0];
+        this.spell1 = this.fireImages[1];
+        this.spell2 = this.fireImages[2];
+        this.spell3 = this.fireImages[3];
+        this.spell4 = this.fireImages[4];
+        this.spell5 = this.fireImages[5];
         break;
       case "ice":
         console.log("You are an ice mage!")
-        this.img = iceImg;
+        this.img = this.iceImages[0];
+        this.spell1 = this.iceImages[1];
+        this.spell2 = this.iceImages[2];
+        this.spell3 = this.iceImages[5];
+        this.spell4 = this.iceImages[3];
+        this.spell5 = this.iceImages[4];
         break;
       case "grass":
         console.log("You are a grass mage!")
-        this.img = grassImg;
+        this.img = this.grassImages[0];
+        this.spell1 = this.grassImages[1];
+        this.spell2 = this.grassImages[2];
+        this.spell3 = this.grassImages[3];
+        this.spell4 = this.grassImages[4];
+        this.spell5 = this.grassImages[5];
         break;
     }
   }
@@ -130,22 +401,40 @@ class Character {
   movement(dungeon) {
     let dx = 0;
     let dy = 0;
-
+    
+    
+    //image(this.img, this.x, this.y, this.size, this.size, 0, 0, 64);
     // Get movement input
     if (keyIsDown(LEFT_ARROW)) {
-      dx--;
+      if (this.casting){
+        dx -= .25;
+      } else {
+        dx--;
+      }
     }
 
     if (keyIsDown(RIGHT_ARROW)) {
-      dx++;
+      if (this.casting){
+        dx += .25;
+      } else {
+        dx++;
+      }
     }
 
     if (keyIsDown(UP_ARROW)) {
-      dy--;
+      if (this.casting){
+        dy -= .25;
+      } else {
+        dy--;
+      }
     }
 
     if (keyIsDown(DOWN_ARROW)) {
-      dy++;
+      if (this.casting){
+        dy += .25;
+      } else {
+        dy++;
+      }
     }
 
     // Normalize diagonal movement
@@ -189,9 +478,7 @@ class Character {
       }
     }
 
-    // Draw the character
-    imageMode(CENTER);
-    image(this.img, this.x, this.y, this.size, this.size);
+    
 
     if (this.showHitbox) {
       const hitbox = this.getHitbox();
@@ -224,6 +511,53 @@ class Character {
         15,
         35
       );
+    }
+    
+  }
+  // helper methods for update
+
+  //movement helper
+  updateMovement(){
+    if (this.casting === true){
+      return;
+    }
+    if (keyIsDown(LEFT_ARROW) && (this.action == "motion" || this.action == "idle")){
+      this.action = "motion";
+      this.direction = -1;
+    } else if (keyIsDown(RIGHT_ARROW) && (this.action == "motion" || this.action == "idle")){
+      this.action = "motion";
+      this.direction = 1;
+    } else if ((keyIsDown(UP_ARROW) || keyIsDown(DOWN_ARROW)) && (this.action == "motion" || this.action == "idle")){
+      this.action = "motion";
+    }
+    if (!keyIsPressed){
+      this.action = "idle";
+    }
+  }
+
+  updateActions(){
+    if (this.casting === true){
+      return;
+    }
+    if (keyIsDown(49)){ // 1 key
+      this.action = "Spell1";
+      this.casting = true;
+    }
+    if (keyIsDown(50)){ // 2 key
+      this.action = "Spell2";
+      this.casting = true;
+    }
+    if (keyIsDown(51)){ // 3 key
+      this.action = "Spell3";
+      this.casting = true;
+    }
+    if (keyIsDown(52)){ // 4 key
+      this.action = "Spell4";
+      this.casting = true;
+    }
+    if (keyIsDown(53)){ // 5 key
+      this.action = "Spell5";
+      this.casting = true;
     }
   }
 }
