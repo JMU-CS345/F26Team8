@@ -12,6 +12,7 @@ let fireSpells = [];
 let classSelection;
 let isSelectingClass = true;
 let roomData;
+let enemyImages;
 
 function preload() {
   roomImg = loadImage("src/assets/Room.png")
@@ -47,6 +48,12 @@ function preload() {
     loadImage("src/assets/Grass/G4.png"),
     loadImage("src/assets/Grass/G5.png"),
   ];
+
+  enemyImages = {
+    bat: loadImage("src/assets/Enemies/Bat.png"),
+    frog: loadImage("src/assets/Enemies/Frogob.png"),
+    snake: loadImage("src/assets/Enemies/Snake.png")
+  };
   
 }
 
@@ -68,6 +75,7 @@ function setup() {
 
   // Start in the starting room
   character.setRoom(dungeon.rooms[0]);
+  spawnEnemies();
   noSmooth(); // keep this last please
   frameRate(60);
 }
@@ -84,14 +92,99 @@ function draw() {
   } else {
     character.movement(dungeon);
     character.update();
+    updateCurrentRoomEnemies();
+    displayCurrentRoomEnemies();
     character.display();
+    drawHealth();
   }
   
 
   // Draw temporary doorway indicators
-  room.drawDoors(character.currentRoom);
+  room.drawDoors(character.currentRoom, hasLivingEnemies(character.currentRoom));
+
 
   
+}
+
+// Give every generated room one randomly selected enemy, placed on its open floor.
+function spawnEnemies() {
+  for (const roomGen of dungeon.rooms) {
+    if (roomGen === dungeon.rooms[0]) {
+      roomGen.enemies = [];
+      continue;
+    }
+    const enemy = createRandomEnemy(enemyImages);
+    let x;
+    let y;
+    let attempts = 0;
+    do {
+      x = random(105, width - 105);
+      y = random(105, height - 105);
+      attempts++;
+    } while (Math.hypot(x - character.x, y - character.y) < 130 && attempts < 100);
+    enemy.setPosition(x, y);
+    roomGen.enemies = [enemy];
+  }
+}
+
+function updateCurrentRoomEnemies() {
+  const currentRoom = character.currentRoom;
+  const enemies = currentRoom.enemies || [];
+  for (const enemy of enemies) enemy.update(character);
+  currentRoom.enemies = enemies.filter(enemy => enemy.health > 0);
+}
+
+function hasLivingEnemies(roomGen) {
+  return (roomGen.enemies || []).some(enemy => enemy.health > 0);
+}
+
+function displayCurrentRoomEnemies() {
+  for (const enemy of character.currentRoom.enemies || []) {
+    enemy.showHitbox = character.showHitbox;
+    enemy.display();
+  }
+}
+
+// Spell collision can call this with a rectangle using left/right/top/bottom.
+function damageEnemiesInCurrentRoom(spellHitbox, amount = 1) {
+  const enemies = character.currentRoom.enemies || [];
+  for (const enemy of enemies) {
+    const hitbox = enemy.getHitbox();
+    const overlaps = spellHitbox.left < hitbox.right && spellHitbox.right > hitbox.left &&
+      spellHitbox.top < hitbox.bottom && spellHitbox.bottom > hitbox.top;
+    if (overlaps) enemy.takeDamage(amount);
+  }
+  character.currentRoom.enemies = enemies.filter(enemy => enemy.health > 0);
+}
+
+function damageAllEnemiesInCurrentRoom(amount = 1) {
+  const enemies = character.currentRoom.enemies || [];
+  for (const enemy of enemies) enemy.takeDamage(amount);
+  character.currentRoom.enemies = enemies.filter(enemy => enemy.health > 0);
+}
+
+function drawHealth() {
+  push();
+  textAlign(LEFT, TOP);
+  textSize(28);
+  noStroke();
+  for (let i = 0; i < character.maxHealth; i++) {
+    fill(i < character.health ? "#e84a5f" : "#777777");
+    text("♥", 15 + i * 34, 52);
+  }
+  pop();
+}
+
+// Restart the current run while keeping the selected mage class.
+function restartRun() {
+  dungeon.generateDungeon();
+  character.reset(dungeon.rooms[0]);
+  spawnEnemies();
+}
+
+// Enemies can call this when they hit the player.
+function damagePlayer(amount = 1) {
+  if (character.takeDamage(amount)) restartRun();
 }
 
 
@@ -102,10 +195,11 @@ function keyPressed() {
   }
 
   if (key === "r" || key === "R") {
-    dungeon.generateDungeon();
+    restartRun();
+  }
 
-    // Return the player to the starting room
-    character.reset(dungeon.rooms[0]);
+  if (key === "k" || key === "K") {
+    damageAllEnemiesInCurrentRoom();
   }
 
   // Class selection buttons (Q, E, F)
