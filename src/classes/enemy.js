@@ -185,7 +185,7 @@ class Snake extends Enemy {
     this.alwaysChase = true;
     this.idleFrameRange = [0, 3];
     this.agroTransitionFrame = 9;
-    this.agroFrameRange = [9, 13]; //this should be the bite
+    this.agroFrameRange = [9, 13]; //this should be the bite (in which the start up is slower than the lunge)
     // 4-8 is the motion range
   }
 }
