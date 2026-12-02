@@ -128,7 +128,4 @@ function keyPressed() {
   }
 }
 
-// could be used for future things, doesn't help too much with animation
-function keyReleased(){
-    console.log("IM DOING MY PART <3")
-  }
+

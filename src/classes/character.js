@@ -177,9 +177,6 @@ class Character {
       
     }
     this.lastframeUpdate = millis();
-    console.log("Action:", this.action);
-    console.log("Element:", this.element);
-    console.log("Durations:", this.durations);
   }
     
 
