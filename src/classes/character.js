@@ -360,6 +360,11 @@ class Character {
 
   // Check whether the player can enter another room
   tryTransition(dungeon, direction) {
+    // Keep exits locked until every living enemy in this room is defeated.
+    if ((this.currentRoom.enemies || []).some(enemy => enemy.health > 0)) {
+      return false;
+    }
+
     let nextRoom = dungeon.getNeighbor(
       this.currentRoom,
       direction

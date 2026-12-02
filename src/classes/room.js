@@ -90,7 +90,7 @@ class Room {
         }
     }
 
-    drawDoors(currentRoom) {
+    drawDoors(currentRoom, exitsLocked = false) {
         if (!currentRoom) return;
 
         const doorSize = 140;
@@ -100,19 +100,19 @@ class Room {
         noStroke();
 
         // Top doorway
-        fill(currentRoom.connections.up ? "lime" : "red");
+        fill(!currentRoom.connections.up ? "red" : exitsLocked ? "orange" : "lime");
         rect(480, doorThickness / 2, doorSize, doorThickness);
 
         // Bottom doorway
-        fill(currentRoom.connections.down ? "lime" : "red");
+        fill(!currentRoom.connections.down ? "red" : exitsLocked ? "orange" : "lime");
         rect(480, 640 - doorThickness / 2, doorSize, doorThickness);
 
         // Left doorway
-        fill(currentRoom.connections.left ? "lime" : "red");
+        fill(!currentRoom.connections.left ? "red" : exitsLocked ? "orange" : "lime");
         rect(doorThickness / 2, 320, doorThickness, doorSize);
 
         // Right doorway
-        fill(currentRoom.connections.right ? "lime" : "red");
+        fill(!currentRoom.connections.right ? "red" : exitsLocked ? "orange" : "lime");
         rect(960 - doorThickness / 2, 320, doorThickness, doorSize);
     }
     

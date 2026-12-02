@@ -100,7 +100,8 @@ function draw() {
   
 
   // Draw temporary doorway indicators
-  room.drawDoors(character.currentRoom);
+  room.drawDoors(character.currentRoom, hasLivingEnemies(character.currentRoom));
+
 
   
 }
@@ -131,6 +132,10 @@ function updateCurrentRoomEnemies() {
   const enemies = currentRoom.enemies || [];
   for (const enemy of enemies) enemy.update(character);
   currentRoom.enemies = enemies.filter(enemy => enemy.health > 0);
+}
+
+function hasLivingEnemies(roomGen) {
+  return (roomGen.enemies || []).some(enemy => enemy.health > 0);
 }
 
 function displayCurrentRoomEnemies() {
