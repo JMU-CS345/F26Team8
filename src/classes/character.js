@@ -9,6 +9,7 @@ let advance = 0;
 const PLAYER_HITBOX_WIDTH = 42;
 const PLAYER_HITBOX_HEIGHT = 34;
 const PLAYER_HITBOX_OFFSET_Y = 10;
+const PLAYER_MAX_HEALTH = 5;
 
 class Character {
   constructor(fireImages, iceImages, grassImages) {
@@ -50,6 +51,9 @@ class Character {
     this.showHitbox = false;
 
     this.currentRoom = null;
+    this.maxHealth = PLAYER_MAX_HEALTH;
+    this.health = PLAYER_MAX_HEALTH;
+    this.lastDamageAt = -Infinity;
   }
   // Updates current animation and direction of character
   update(){
@@ -337,8 +341,21 @@ class Character {
   reset(startingRoom) {
     this.x = 450;
     this.y = 450;
-
+    this.health = this.maxHealth;
+    this.lastDamageAt = -Infinity;
+    this.casting = false;
+    this.action = "idle";
+    this.prevAction = "";
     this.currentRoom = startingRoom;
+  }
+
+  // Apply one point of damage. Returns true when this hit causes death.
+  takeDamage(amount = 1) {
+    if (!Number.isFinite(amount) || amount <= 0) return false;
+    if (millis() - this.lastDamageAt < 700) return false;
+    this.lastDamageAt = millis();
+    this.health = Math.max(0, this.health - amount);
+    return this.health === 0;
   }
 
   // Check whether the player can enter another room
