@@ -10,6 +10,9 @@ let grassImg;
 let classSelection;
 let isSelectingClass = true;
 let roomData;
+let introMusic;
+let titleScreen;
+let gameState = "title";
 
 function preload() {
   roomImg = loadImage("src/assets/Room.png");
@@ -22,7 +25,8 @@ function preload() {
 
 function setup() {
   createCanvas(960, 640); //width, height
-
+  titleScreen = new TitleScreen();
+  
   // Generate the dungeon
   dungeon = new Dungeon();
   dungeon.generateDungeon();
@@ -39,9 +43,16 @@ function setup() {
   // Start in the starting room
   character.setRoom(dungeon.rooms[0]);
   noSmooth(); // keep this last please
+
+  introMusic = new Audio("src/assets/Intro.mp3");
+  introMusic.loop = true;
 }
 
 function draw() {
+  if (gameState === "title") {
+    titleScreen.drawTitleScreen();
+    return;
+  }
   background(35);
 
   cursor("src/assets/Cursor.png")
@@ -60,8 +71,20 @@ function draw() {
   
 }
 
-
 function keyPressed() {
+  if (gameState === "title") {
+    if (titleScreen.handleKey(key)) startGame();
+    return;
+  }
+
+  if (key === "p" || key === "P") {
+    if (introMusic.paused) {
+      introMusic.play().catch((err) => console.error("Audio failed:", err));
+    } else {
+      introMusic.pause();
+    }
+  }
+
   // Press R to regenerate the dungeon
   if (key === "i" || key === "I") {
     character.showHitbox = !character.showHitbox;
@@ -92,4 +115,15 @@ function keyPressed() {
       isSelectingClass = false;
     }
   }
+}
+
+function mousePressed() {
+  if (gameState === "title" && titleScreen.handleClick()) {
+    startGame();
+  }
+}
+
+function startGame() {
+  gameState = "game";
+  introMusic.play().catch((err) => console.error("Audio failed:", err));
 }
