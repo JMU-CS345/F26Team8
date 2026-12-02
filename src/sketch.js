@@ -4,20 +4,50 @@ let room;
 let roomImg;
 let character;
 let charImg;
-let fireImg;
+let fireImg = [];
 let iceImg;
 let grassImg;
+let mages = [];
+let fireSpells = [];
 let classSelection;
 let isSelectingClass = true;
 let roomData;
 
 function preload() {
-  roomImg = loadImage("src/assets/Room.png");
+  roomImg = loadImage("src/assets/Room.png")
   charImg = loadImage("src/assets/character.png");
   roomData = loadJSON("src/rooms.json");
+
+  //they do nothing but break when deleted so...
   fireImg = loadImage("src/assets/fire.png");
   iceImg = loadImage("src/assets/ice.png");
   grassImg = loadImage("src/assets/grass.png");
+
+  fireImages = [
+    loadImage("src/assets/Fire/Mage2.png"),
+    loadImage("src/assets/Fire/F1.png"),
+    loadImage("src/assets/Fire/F2.png"),
+    loadImage("src/assets/Fire/F3.png"),
+    loadImage("src/assets/Fire/F4.png"),
+    loadImage("src/assets/Fire/F5.png"),
+  ];
+  iceImages = [
+    loadImage("src/assets/Ice/Mage1.png"),
+    loadImage("src/assets/Ice/I1.png"),
+    loadImage("src/assets/Ice/I2.png"),
+    loadImage("src/assets/Ice/I3.png"),
+    loadImage("src/assets/Ice/I4.png"),
+    loadImage("src/assets/Ice/I5.png"),
+  ];
+  grassImages = [
+    loadImage("src/assets/Grass/Mage3.png"),
+    loadImage("src/assets/Grass/G1.png"),
+    loadImage("src/assets/Grass/G2.png"),
+    loadImage("src/assets/Grass/G3.png"),
+    loadImage("src/assets/Grass/G4.png"),
+    loadImage("src/assets/Grass/G5.png"),
+  ];
+  
 }
 
 function setup() {
@@ -31,7 +61,7 @@ function setup() {
   room = new Room(roomImg, roomData);
 
   // Create the player
-  character = new Character(charImg);
+  character = new Character(fireImages, iceImages, grassImages);
 
   // Character class selection
   classSelection = new ClassSelection();
@@ -39,6 +69,7 @@ function setup() {
   // Start in the starting room
   character.setRoom(dungeon.rooms[0]);
   noSmooth(); // keep this last please
+  frameRate(60);
 }
 
 function draw() {
@@ -52,7 +83,10 @@ function draw() {
     classSelection.draw();
   } else {
     character.movement(dungeon);
+    character.update();
+    character.display();
   }
+  
 
   // Draw temporary doorway indicators
   room.drawDoors(character.currentRoom);
@@ -93,3 +127,5 @@ function keyPressed() {
     }
   }
 }
+
+
