@@ -134,14 +134,19 @@ class Enemy {
   }
 }
 
+// Another thing is the the animation frames are not all the same, so like bat transition is 80
+
+//For framerate, going above 100 is actually bad, 120 should be 80, 110 should be 90
+
+//SO if you could, just like add a way for the framerates to change on aggro :)
 class Bat extends Enemy {
   constructor(image) {
     super({ type: "bat", image, frameWidth: 32, frameHeight: 32, frameCount: 12,
-      size: 64, speed: 4.2, health: 2, aggroRange: 220 });
-    this.frameDuration = 110;
+      size: 48, speed: 4.2, health: 2, aggroRange: 220 });
+    this.frameDuration = 80;
     this.idleFrameRange = [0, 5];
-    this.agroTransitionFrame = 5;
-    this.agroFrameRange = [6, 12];
+    this.agroTransitionFrame = 6;
+    this.agroFrameRange = [7, 11];
     this.idleDirection = { x: 0, y: 0 };
     this.nextWanderAt = 0;
   }
@@ -160,25 +165,35 @@ class Bat extends Enemy {
   }
 }
 
+// Differentiation Actually
+// SlimeFrogs are Ranged Classes, they don't chase but rather stay in place and shoot stuff at you
 class SlimeFrog extends Enemy {
   constructor(image) {
     super({ type: "slime-frog", image, frameWidth: 48, frameHeight: 48, frameCount: 12,
       size: 72, speed: 1.15, health: 5 });
-    this.frameDuration = 190;
+    this.frameDuration = 100;
   }
 }
 
+//So snakes are different than Bats, they have an attack part that should lunge at you, being the bat
+//Snake wanders
 class Snake extends Enemy {
   constructor(image) {
-    super({ type: "snake", image, frameWidth: 32, frameHeight: 32, frameCount: 21,
-      size: 64, speed: 2.3, health: 3, aggroRange: 120 });
-    this.frameDuration = 120;
+    super({ type: "snake", image, frameWidth: 48, frameHeight: 32, frameCount: 12,
+      size: 32, speed: 2.3, health: 3, aggroRange: 120 });
+    this.frameDuration = 80;
     this.alwaysChase = true;
-    this.idleFrameRange = [0, 9];
+    this.idleFrameRange = [0, 3];
     this.agroTransitionFrame = 9;
-    this.agroFrameRange = [10, 14];
+    this.agroFrameRange = [9, 13]; //this should be the bite
+    // 4-8 is the motion range
   }
 }
+
+//The Rats always aggro 
+//The Mage Rat is similar to the SlimeFrog, but they run up semi close and then stop before shooting stuff to you
+
+//The Tack Rat is similar to the Mage Rat but instead they use their tail to attack
 
 function createRandomEnemy(images) {
   const constructors = [
