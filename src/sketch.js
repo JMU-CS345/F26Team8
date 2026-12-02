@@ -134,7 +134,10 @@ function updateCurrentRoomEnemies() {
 }
 
 function displayCurrentRoomEnemies() {
-  for (const enemy of character.currentRoom.enemies || []) enemy.display();
+  for (const enemy of character.currentRoom.enemies || []) {
+    enemy.showHitbox = character.showHitbox;
+    enemy.display();
+  }
 }
 
 // Spell collision can call this with a rectangle using left/right/top/bottom.
@@ -146,6 +149,12 @@ function damageEnemiesInCurrentRoom(spellHitbox, amount = 1) {
       spellHitbox.top < hitbox.bottom && spellHitbox.bottom > hitbox.top;
     if (overlaps) enemy.takeDamage(amount);
   }
+  character.currentRoom.enemies = enemies.filter(enemy => enemy.health > 0);
+}
+
+function damageAllEnemiesInCurrentRoom(amount = 1) {
+  const enemies = character.currentRoom.enemies || [];
+  for (const enemy of enemies) enemy.takeDamage(amount);
   character.currentRoom.enemies = enemies.filter(enemy => enemy.health > 0);
 }
 
@@ -182,6 +191,10 @@ function keyPressed() {
 
   if (key === "r" || key === "R") {
     restartRun();
+  }
+
+  if (key === "k" || key === "K") {
+    damageAllEnemiesInCurrentRoom();
   }
 
   // Class selection buttons (Q, E, F)

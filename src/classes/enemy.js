@@ -26,6 +26,7 @@ class Enemy {
     this.agroTransitionComplete = false;
     this.lastContactDamageAt = -Infinity;
     this.hitbox = { width: size * 0.55, height: size * 0.5 };
+    this.showHitbox = false;
   }
 
   setPosition(x, y) {
@@ -94,6 +95,16 @@ class Enemy {
     scale(this.direction, 1);
     image(this.image, 0, 0, this.size, this.size,
       this.frame * this.frameWidth, 0, this.frameWidth, this.frameHeight);
+
+    if (this.showHitbox) {
+      noFill();
+      stroke(255, 40, 40);
+      strokeWeight(2);
+      rectMode(CORNERS);
+      const hitbox = this.getHitbox();
+      rect(hitbox.left - this.x, hitbox.top - this.y,
+        hitbox.right - this.x, hitbox.bottom - this.y);
+    }
 
     if (this.health < this.maxHealth) {
       const barWidth = this.size * 0.7;
