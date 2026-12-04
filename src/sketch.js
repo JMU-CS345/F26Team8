@@ -14,6 +14,8 @@ let isSelectingClass = true;
 let roomData;
 let enemyImages;
 let gold = 0;
+let experience = 0;
+let playerLevel = 1;
 
 function preload() {
   roomImg = loadImage("src/assets/Room.png")
@@ -103,6 +105,7 @@ function draw() {
     character.display();
     drawHealth();
     drawGoldCounter();
+    drawExperienceBar();
   }
   
 
@@ -124,9 +127,15 @@ function spawnEnemies() {
     roomGen.goldPickups = [];
     if (roomGen.type === "treasure") {
       roomGen.goldPickups.push(new GoldPickup(
-        random(105, width - 105),
-        random(105, height - 105),
-        100
+        random(320, 420),
+        random(250, 390),
+        100,
+        true
+      ));
+      roomGen.goldPickups.push(new HealingPickup(
+        random(540, 640),
+        random(250, 390),
+        true
       ));
     }
     const enemy = createRandomEnemy(enemyImages);
@@ -156,6 +165,7 @@ function removeDefeatedEnemies(roomGen) {
     if (!enemy.goldDropped) {
       enemy.goldDropped = true;
       roomGen.goldPickups.push(new GoldPickup(enemy.x, enemy.y, floor(random(1, 11))));
+      gainExperience(enemy.experienceReward);
     }
     return false;
   });
@@ -163,8 +173,22 @@ function removeDefeatedEnemies(roomGen) {
 
 function updateCurrentRoomGold() {
   const currentRoom = character.currentRoom;
-  currentRoom.goldPickups = (currentRoom.goldPickups || [])
-    .filter(pickup => !pickup.update(character));
+  const remainingPickups = [];
+  let treasureChoiceCollected = false;
+
+  for (const pickup of currentRoom.goldPickups || []) {
+    if (treasureChoiceCollected && pickup.treasureChoice) continue;
+    const collected = pickup.update(character);
+    if (collected && pickup.treasureChoice) {
+      treasureChoiceCollected = true;
+    } else if (!collected) {
+      remainingPickups.push(pickup);
+    }
+  }
+
+  currentRoom.goldPickups = treasureChoiceCollected
+    ? remainingPickups.filter(pickup => !pickup.treasureChoice)
+    : remainingPickups;
 }
 
 function displayCurrentRoomGold() {
@@ -226,11 +250,51 @@ function drawGoldCounter() {
   pop();
 }
 
+function experienceRequiredForLevel() {
+  return 20 + (playerLevel - 1) * 10;
+}
+
+function gainExperience(amount) {
+  if (!Number.isFinite(amount) || amount <= 0) return;
+  experience += amount;
+  while (experience >= experienceRequiredForLevel()) {
+    experience -= experienceRequiredForLevel();
+    playerLevel++;
+  }
+}
+
+function drawExperienceBar() {
+  const barX = 385;
+  const barY = 57;
+  const barWidth = 220;
+  const barHeight = 18;
+  const required = experienceRequiredForLevel();
+
+  push();
+  textAlign(LEFT, CENTER);
+  textSize(18);
+  noStroke();
+  fill(255);
+  text("Level " + playerLevel, 320, barY + barHeight / 2);
+  fill(35, 35, 45);
+  rectMode(CORNER);
+  rect(barX, barY, barWidth, barHeight, 5);
+  fill("#54c8e8");
+  rect(barX, barY, barWidth * experience / required, barHeight, 5);
+  fill(255);
+  textAlign(CENTER, CENTER);
+  textSize(12);
+  text(experience + " / " + required + " XP", barX + barWidth / 2, barY + barHeight / 2);
+  pop();
+}
+
 // Restart the current run while keeping the selected mage class.
 function restartRun() {
   dungeon.generateDungeon();
   character.reset(dungeon.rooms[0]);
   gold = 0;
+  experience = 0;
+  playerLevel = 1;
   spawnEnemies();
 }
 

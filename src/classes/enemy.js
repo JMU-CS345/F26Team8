@@ -1,7 +1,8 @@
 // Enemy sprites are horizontal sprite sheets. Collision boxes are kept
 // independent from their rendered size so spells can reuse getHitbox().
 class Enemy {
-  constructor({ type, image, frameWidth, frameHeight, frameCount, size, speed, health, aggroRange = Infinity }) {
+  constructor({ type, image, frameWidth, frameHeight, frameCount, size, speed, health,
+    experienceReward = 5, aggroRange = Infinity }) {
     this.type = type;
     this.image = image;
     this.frameWidth = frameWidth;
@@ -11,6 +12,7 @@ class Enemy {
     this.speed = speed;
     this.maxHealth = health;
     this.health = health;
+    this.experienceReward = experienceReward;
     this.aggroRange = aggroRange;
     this.alwaysChase = false;
     this.isAgro = false;
@@ -152,7 +154,7 @@ class Enemy {
 class Bat extends Enemy {
   constructor(image) {
     super({ type: "bat", image, frameWidth: 32, frameHeight: 32, frameCount: 12,
-      size: 48, speed: 4.2, health: 2, aggroRange: 220 });
+      size: 48, speed: 4.2, health: 2, experienceReward: 5, aggroRange: 220 });
     this.frameDuration = 80;
     this.idleFrameRange = [0, 5];
     this.agroTransitionFrame = 6;
@@ -180,7 +182,7 @@ class Bat extends Enemy {
 class SlimeFrog extends Enemy {
   constructor(image) {
     super({ type: "slime-frog", image, frameWidth: 48, frameHeight: 48, frameCount: 12,
-      size: 72, speed: 1.15, health: 5 });
+      size: 72, speed: 1.15, health: 5, experienceReward: 10 });
     this.frameDuration = 100;
   }
 }
@@ -190,7 +192,7 @@ class SlimeFrog extends Enemy {
 class Snake extends Enemy {
   constructor(image) {
     super({ type: "snake", image, frameWidth: 48, frameHeight: 32, frameCount: 12,
-      size: 32, speed: 2.3, health: 3, aggroRange: 120 });
+      size: 32, speed: 2.3, health: 3, experienceReward: 5, aggroRange: 120 });
     this.frameDuration = 80;
     this.alwaysChase = true;
     this.idleFrameRange = [0, 3];
@@ -208,7 +210,7 @@ class Snake extends Enemy {
 class TackRat extends Enemy {
   constructor(image, attackImage) {
     super({ type: "tack-rat", image, frameWidth: 64, frameHeight: 64, frameCount: 12,
-      size: 72, speed: 2.2, health: 4 });
+      size: 72, speed: 2.2, health: 4, experienceReward: 15 });
     this.attackImage = attackImage;
     this.attackFrame = 0;
     this.attackFrameCount = 14;
@@ -331,7 +333,7 @@ class MageProjectile {
 class MageRat extends Enemy {
   constructor(image) {
     super({ type: "mage-rat", image, frameWidth: 64, frameHeight: 64, frameCount: 21,
-      size: 72, speed: 1.6, health: 5 });
+      size: 72, speed: 1.6, health: 5, experienceReward: 15 });
     this.frameDuration = 130;
     this.idleFrameRange = [0, 9];
     this.castFrameRange = [9, 21];
