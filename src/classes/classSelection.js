@@ -4,39 +4,42 @@ class ClassSelection {
     }
 
     draw() {
-        // Class selection background
-        fill(0, 0, 0);
-        rect(450, 450, 750, 500, 30);
+        push();
+        rectMode(CENTER);
+        imageMode(CENTER);
+        textAlign(CENTER, CENTER);
 
-        // Class images
-        image(fireImg, 200, 350, 100, 100);
-        image(iceImg, 400, 350, 100, 100);
-        image(grassImg, 600, 350, 100, 100);
+        // Center the selection panel and its three evenly spaced choices.
+        fill(0);
+        noStroke();
+        rect(width / 2, height / 2, 780, 500, 30);
 
-        // Title and description text
-        fill(255, 255, 255);
+        fill(255);
         textSize(40);
-        text("Select Your Class", 290, 290); 
-        textSize(20);
-        text("Fire", 235, 470);
-        text("Ice", 435, 470);
-        text("Grass", 625, 470);
-        textSize(15);
-        text("- Fireballs", 215, 495);
-        text("- Ice Beam", 415, 495);
-        text("- Grass Blade", 610, 495);
+        text("Select Your Class", width / 2, 145);
 
-        // Selection buttons
-        fill(26, 201, 29);
-        rect(250, 570, 100, 50)
-        rect(450, 570, 100, 50)
-        rect(650, 570, 100, 50)
-        fill(0, 0, 0)
-        textSize(15);
-        text("Press [Q]", 220, 575);
-        text("Press [E]", 420, 575);
-        text("Press [F]", 620, 575);
+        const classX = [300, 480, 660];
+        const icons = [fireImg, iceImg, grassImg];
+        const names = ["Fire", "Ice", "Grass"];
+        const spells = ["Fireballs", "Ice Beam", "Grass Blade"];
+        const keys = ["Q", "E", "F"];
 
-        
+        for (let i = 0; i < classX.length; i++) {
+            image(icons[i], classX[i], 255, 100, 100);
+
+            fill(255);
+            textSize(20);
+            text(names[i], classX[i], 335);
+            textSize(15);
+            text(spells[i], classX[i], 365);
+
+            fill(26, 201, 29);
+            rect(classX[i], 440, 110, 44, 8);
+            fill(0);
+            textSize(15);
+            text("Press [" + keys[i] + "]", classX[i], 440);
+        }
+
+        pop();
     }
 }

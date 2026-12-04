@@ -374,12 +374,22 @@ class Character {
     this.spellSpawnedThisCast = false;
   }
 
+  // Apply one point of damage. Returns true when this hit causes death.
+  takeDamage(amount = 1) {
+    if (!Number.isFinite(amount) || amount <= 0) return false;
+    if (millis() - this.lastDamageAt < 700) return false;
+    this.lastDamageAt = millis();
+    this.health = Math.max(0, this.health - amount);
+    return this.health === 0;
+  }
+
   // Check whether the player can enter another room
   tryTransition(dungeon, direction) {
     // Keep exits locked until every living enemy in this room is defeated.
     if ((this.currentRoom.enemies || []).some(enemy => enemy.health > 0)) {
       return false;
     }
+
     let nextRoom = dungeon.getNeighbor(
       this.currentRoom,
       direction

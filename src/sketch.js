@@ -12,6 +12,10 @@ let fireSpells = [];
 let classSelection;
 let isSelectingClass = true;
 let roomData;
+let enemyImages;
+let gold = 0;
+let experience = 0;
+let playerLevel = 1;
 
 function preload() {
   roomImg = loadImage("src/assets/Room.png")
@@ -48,6 +52,15 @@ function preload() {
     loadImage("src/assets/Grass/G4.png"),
     loadImage("src/assets/Grass/G5.png"),
   ];
+
+  enemyImages = {
+    bat: loadImage("src/assets/Enemies/Bat.png"),
+    frog: loadImage("src/assets/Enemies/Frogob.png"),
+    snake: loadImage("src/assets/Enemies/Snake.png"),
+    tackRat: loadImage("src/assets/Enemies/TackRat.png"),
+    tackRatAttack: loadImage("src/assets/Enemies/TackRat_attack.png"),
+    mageRat: loadImage("src/assets/Enemies/MageRat.png")
+  };
   
 }
 
@@ -69,6 +82,7 @@ function setup() {
 
   // Start in the starting room
   character.setRoom(dungeon.rooms[0]);
+  spawnEnemies();
   noSmooth(); // keep this last please
   frameRate(60);
 }
@@ -85,14 +99,209 @@ function draw() {
   } else {
     character.movement(dungeon);
     character.update();
+    updateCurrentRoomEnemies();
+    updateCurrentRoomGold();
+    displayCurrentRoomGold();
+    displayCurrentRoomEnemies();
     character.display();
+    drawHealth();
+    drawGoldCounter();
+    drawExperienceBar();
   }
   
 
   // Draw temporary doorway indicators
-  room.drawDoors(character.currentRoom);
+  room.drawDoors(character.currentRoom, hasLivingEnemies(character.currentRoom));
+
 
   
+}
+
+// Give every generated room one randomly selected enemy, placed on its open floor.
+function spawnEnemies() {
+  for (const roomGen of dungeon.rooms) {
+    if (roomGen === dungeon.rooms[0]) {
+      roomGen.enemies = [];
+      roomGen.goldPickups = [];
+      continue;
+    }
+    roomGen.goldPickups = [];
+    if (roomGen.type === "treasure") {
+      roomGen.goldPickups.push(new GoldPickup(
+        random(320, 420),
+        random(250, 390),
+        100,
+        true
+      ));
+      roomGen.goldPickups.push(new HealingPickup(
+        random(540, 640),
+        random(250, 390),
+        true
+      ));
+    }
+    const enemy = createRandomEnemy(enemyImages);
+    let x;
+    let y;
+    let attempts = 0;
+    do {
+      x = random(105, width - 105);
+      y = random(105, height - 105);
+      attempts++;
+    } while (Math.hypot(x - character.x, y - character.y) < 130 && attempts < 100);
+    enemy.setPosition(x, y);
+    roomGen.enemies = [enemy];
+  }
+}
+
+function updateCurrentRoomEnemies() {
+  const currentRoom = character.currentRoom;
+  const enemies = currentRoom.enemies || [];
+  for (const enemy of enemies) enemy.update(character);
+  removeDefeatedEnemies(currentRoom);
+}
+
+function removeDefeatedEnemies(roomGen) {
+  roomGen.enemies = (roomGen.enemies || []).filter(enemy => {
+    if (enemy.health > 0) return true;
+    if (!enemy.goldDropped) {
+      enemy.goldDropped = true;
+      roomGen.goldPickups.push(new GoldPickup(enemy.x, enemy.y, floor(random(1, 11))));
+      gainExperience(enemy.experienceReward);
+    }
+    return false;
+  });
+}
+
+function updateCurrentRoomGold() {
+  const currentRoom = character.currentRoom;
+  const remainingPickups = [];
+  let treasureChoiceCollected = false;
+
+  for (const pickup of currentRoom.goldPickups || []) {
+    if (treasureChoiceCollected && pickup.treasureChoice) continue;
+    const collected = pickup.update(character);
+    if (collected && pickup.treasureChoice) {
+      treasureChoiceCollected = true;
+    } else if (!collected) {
+      remainingPickups.push(pickup);
+    }
+  }
+
+  currentRoom.goldPickups = treasureChoiceCollected
+    ? remainingPickups.filter(pickup => !pickup.treasureChoice)
+    : remainingPickups;
+}
+
+function displayCurrentRoomGold() {
+  for (const pickup of character.currentRoom.goldPickups || []) pickup.display();
+}
+
+function hasLivingEnemies(roomGen) {
+  return (roomGen.enemies || []).some(enemy => enemy.health > 0);
+}
+
+function displayCurrentRoomEnemies() {
+  for (const enemy of character.currentRoom.enemies || []) {
+    enemy.showHitbox = character.showHitbox;
+    enemy.display();
+  }
+}
+
+// Spell collision can call this with a rectangle using left/right/top/bottom.
+function damageEnemiesInCurrentRoom(spellHitbox, amount = 1) {
+  const enemies = character.currentRoom.enemies || [];
+  for (const enemy of enemies) {
+    const hitbox = enemy.getHitbox();
+    const overlaps = spellHitbox.left < hitbox.right && spellHitbox.right > hitbox.left &&
+      spellHitbox.top < hitbox.bottom && spellHitbox.bottom > hitbox.top;
+    if (overlaps) enemy.takeDamage(amount);
+  }
+  removeDefeatedEnemies(character.currentRoom);
+}
+
+function damageAllEnemiesInCurrentRoom(amount = 1) {
+  const enemies = character.currentRoom.enemies || [];
+  for (const enemy of enemies) enemy.takeDamage(amount);
+  removeDefeatedEnemies(character.currentRoom);
+}
+
+function drawHealth() {
+  push();
+  textAlign(LEFT, TOP);
+  textSize(28);
+  noStroke();
+  for (let i = 0; i < character.maxHealth; i++) {
+    fill(i < character.health ? "#e84a5f" : "#777777");
+    text("♥", 15 + i * 34, 52);
+  }
+  pop();
+}
+
+function drawGoldCounter() {
+  push();
+  noStroke();
+  fill("#e5a927");
+  circle(195, 66, 24);
+  fill("#fff2be");
+  circle(191, 62, 9);
+  fill(255);
+  textAlign(LEFT, CENTER);
+  textSize(20);
+  text("Gold: " + gold, 214, 66);
+  pop();
+}
+
+function experienceRequiredForLevel() {
+  return 20 + (playerLevel - 1) * 10;
+}
+
+function gainExperience(amount) {
+  if (!Number.isFinite(amount) || amount <= 0) return;
+  experience += amount;
+  while (experience >= experienceRequiredForLevel()) {
+    experience -= experienceRequiredForLevel();
+    playerLevel++;
+  }
+}
+
+function drawExperienceBar() {
+  const barX = 385;
+  const barY = 57;
+  const barWidth = 220;
+  const barHeight = 18;
+  const required = experienceRequiredForLevel();
+
+  push();
+  textAlign(LEFT, CENTER);
+  textSize(18);
+  noStroke();
+  fill(255);
+  text("Level " + playerLevel, 320, barY + barHeight / 2);
+  fill(35, 35, 45);
+  rectMode(CORNER);
+  rect(barX, barY, barWidth, barHeight, 5);
+  fill("#54c8e8");
+  rect(barX, barY, barWidth * experience / required, barHeight, 5);
+  fill(255);
+  textAlign(CENTER, CENTER);
+  textSize(12);
+  text(experience + " / " + required + " XP", barX + barWidth / 2, barY + barHeight / 2);
+  pop();
+}
+
+// Restart the current run while keeping the selected mage class.
+function restartRun() {
+  dungeon.generateDungeon();
+  character.reset(dungeon.rooms[0]);
+  gold = 0;
+  experience = 0;
+  playerLevel = 1;
+  spawnEnemies();
+}
+
+// Enemies can call this when they hit the player.
+function damagePlayer(amount = 1) {
+  if (character.takeDamage(amount)) restartRun();
 }
 
 
@@ -103,10 +312,11 @@ function keyPressed() {
   }
 
   if (key === "r" || key === "R") {
-    dungeon.generateDungeon();
+    restartRun();
+  }
 
-    // Return the player to the starting room
-    character.reset(dungeon.rooms[0]);
+  if (key === "k" || key === "K") {
+    damageAllEnemiesInCurrentRoom();
   }
 
   // Class selection buttons (Q, E, F)
