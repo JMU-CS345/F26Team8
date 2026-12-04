@@ -9,6 +9,7 @@ let advance = 0;
 const PLAYER_HITBOX_WIDTH = 42;
 const PLAYER_HITBOX_HEIGHT = 34;
 const PLAYER_HITBOX_OFFSET_Y = 10;
+const PLAYER_MAX_HEALTH = 5;
 
 class Character {
   constructor(fireImages, iceImages, grassImages) {
@@ -50,8 +51,6 @@ class Character {
     this.showHitbox = false;
 
     this.currentRoom = null;
-<<<<<<< Updated upstream
-=======
     this.maxHealth = PLAYER_MAX_HEALTH;
     this.health = PLAYER_MAX_HEALTH;
     this.lastDamageAt = -Infinity;
@@ -60,7 +59,6 @@ class Character {
 
     this.projectiles = [];
     this.spellSpawnedThisCast = false;
->>>>>>> Stashed changes
   }
   // Updates current animation and direction of character
   update(){
@@ -70,9 +68,6 @@ class Character {
     this.updateSpells();
   }
   
-  updateSpells(){
-
-  }
   // Displays character changes
   display(){
     push();
@@ -368,8 +363,6 @@ class Character {
   reset(startingRoom) {
     this.x = 450;
     this.y = 450;
-<<<<<<< Updated upstream
-=======
     this.health = this.maxHealth;
     this.lastDamageAt = -Infinity;
     this.casting = false;
@@ -377,23 +370,16 @@ class Character {
     this.prevAction = "";
     this.currentRoom = startingRoom;
     this.projectiles = [];
-  }
->>>>>>> Stashed changes
-
-    this.currentRoom = startingRoom;
+    this.hitEnemiesThisCast.clear();
+    this.spellSpawnedThisCast = false;
   }
 
   // Check whether the player can enter another room
   tryTransition(dungeon, direction) {
-<<<<<<< Updated upstream
-=======
-    this.projectiles = [];
     // Keep exits locked until every living enemy in this room is defeated.
     if ((this.currentRoom.enemies || []).some(enemy => enemy.health > 0)) {
       return false;
     }
-
->>>>>>> Stashed changes
     let nextRoom = dungeon.getNeighbor(
       this.currentRoom,
       direction
@@ -421,6 +407,7 @@ class Character {
     }
 
     // Switch to the neighboring room
+    this.projectiles = [];
     this.currentRoom = nextRoom;
 
     // Place the player just inside the opposite doorway
