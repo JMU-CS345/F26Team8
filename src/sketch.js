@@ -52,7 +52,10 @@ function preload() {
   enemyImages = {
     bat: loadImage("src/assets/Enemies/Bat.png"),
     frog: loadImage("src/assets/Enemies/Frogob.png"),
-    snake: loadImage("src/assets/Enemies/Snake.png")
+    snake: loadImage("src/assets/Enemies/Snake.png"),
+    tackRat: loadImage("src/assets/Enemies/TackRat.png"),
+    tackRatAttack: loadImage("src/assets/Enemies/TackRat_attack.png"),
+    mageRat: loadImage("src/assets/Enemies/MageRat.png")
   };
   
 }
