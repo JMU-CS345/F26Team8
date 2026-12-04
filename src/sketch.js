@@ -13,6 +13,9 @@ let classSelection;
 let isSelectingClass = true;
 let roomData;
 let enemyImages;
+let gold = 0;
+let experience = 0;
+let playerLevel = 1;
 
 function preload() {
   roomImg = loadImage("src/assets/Room.png")
@@ -31,6 +34,7 @@ function preload() {
     loadImage("src/assets/Fire/F3.png"),
     loadImage("src/assets/Fire/F4.png"),
     loadImage("src/assets/Fire/F5.png"),
+    loadImage("src/assets/Fire/Fire 1_1.png"),
   ];
   iceImages = [
     loadImage("src/assets/Ice/Mage1.png"),
@@ -52,7 +56,10 @@ function preload() {
   enemyImages = {
     bat: loadImage("src/assets/Enemies/Bat.png"),
     frog: loadImage("src/assets/Enemies/Frogob.png"),
-    snake: loadImage("src/assets/Enemies/Snake.png")
+    snake: loadImage("src/assets/Enemies/Snake.png"),
+    tackRat: loadImage("src/assets/Enemies/TackRat.png"),
+    tackRatAttack: loadImage("src/assets/Enemies/TackRat_attack.png"),
+    mageRat: loadImage("src/assets/Enemies/MageRat.png")
   };
   
 }
@@ -93,9 +100,13 @@ function draw() {
     character.movement(dungeon);
     character.update();
     updateCurrentRoomEnemies();
+    updateCurrentRoomGold();
+    displayCurrentRoomGold();
     displayCurrentRoomEnemies();
     character.display();
     drawHealth();
+    drawGoldCounter();
+    drawExperienceBar();
   }
   
 
@@ -111,7 +122,22 @@ function spawnEnemies() {
   for (const roomGen of dungeon.rooms) {
     if (roomGen === dungeon.rooms[0]) {
       roomGen.enemies = [];
+      roomGen.goldPickups = [];
       continue;
+    }
+    roomGen.goldPickups = [];
+    if (roomGen.type === "treasure") {
+      roomGen.goldPickups.push(new GoldPickup(
+        random(320, 420),
+        random(250, 390),
+        100,
+        true
+      ));
+      roomGen.goldPickups.push(new HealingPickup(
+        random(540, 640),
+        random(250, 390),
+        true
+      ));
     }
     const enemy = createRandomEnemy(enemyImages);
     let x;
@@ -131,7 +157,43 @@ function updateCurrentRoomEnemies() {
   const currentRoom = character.currentRoom;
   const enemies = currentRoom.enemies || [];
   for (const enemy of enemies) enemy.update(character);
-  currentRoom.enemies = enemies.filter(enemy => enemy.health > 0);
+  removeDefeatedEnemies(currentRoom);
+}
+
+function removeDefeatedEnemies(roomGen) {
+  roomGen.enemies = (roomGen.enemies || []).filter(enemy => {
+    if (enemy.health > 0) return true;
+    if (!enemy.goldDropped) {
+      enemy.goldDropped = true;
+      roomGen.goldPickups.push(new GoldPickup(enemy.x, enemy.y, floor(random(1, 11))));
+      gainExperience(enemy.experienceReward);
+    }
+    return false;
+  });
+}
+
+function updateCurrentRoomGold() {
+  const currentRoom = character.currentRoom;
+  const remainingPickups = [];
+  let treasureChoiceCollected = false;
+
+  for (const pickup of currentRoom.goldPickups || []) {
+    if (treasureChoiceCollected && pickup.treasureChoice) continue;
+    const collected = pickup.update(character);
+    if (collected && pickup.treasureChoice) {
+      treasureChoiceCollected = true;
+    } else if (!collected) {
+      remainingPickups.push(pickup);
+    }
+  }
+
+  currentRoom.goldPickups = treasureChoiceCollected
+    ? remainingPickups.filter(pickup => !pickup.treasureChoice)
+    : remainingPickups;
+}
+
+function displayCurrentRoomGold() {
+  for (const pickup of character.currentRoom.goldPickups || []) pickup.display();
 }
 
 function hasLivingEnemies(roomGen) {
@@ -154,13 +216,13 @@ function damageEnemiesInCurrentRoom(spellHitbox, amount = 1) {
       spellHitbox.top < hitbox.bottom && spellHitbox.bottom > hitbox.top;
     if (overlaps) enemy.takeDamage(amount);
   }
-  character.currentRoom.enemies = enemies.filter(enemy => enemy.health > 0);
+  removeDefeatedEnemies(character.currentRoom);
 }
 
 function damageAllEnemiesInCurrentRoom(amount = 1) {
   const enemies = character.currentRoom.enemies || [];
   for (const enemy of enemies) enemy.takeDamage(amount);
-  character.currentRoom.enemies = enemies.filter(enemy => enemy.health > 0);
+  removeDefeatedEnemies(character.currentRoom);
 }
 
 function drawHealth() {
@@ -175,10 +237,65 @@ function drawHealth() {
   pop();
 }
 
+function drawGoldCounter() {
+  push();
+  noStroke();
+  fill("#e5a927");
+  circle(195, 66, 24);
+  fill("#fff2be");
+  circle(191, 62, 9);
+  fill(255);
+  textAlign(LEFT, CENTER);
+  textSize(20);
+  text("Gold: " + gold, 214, 66);
+  pop();
+}
+
+function experienceRequiredForLevel() {
+  return 20 + (playerLevel - 1) * 10;
+}
+
+function gainExperience(amount) {
+  if (!Number.isFinite(amount) || amount <= 0) return;
+  experience += amount;
+  while (experience >= experienceRequiredForLevel()) {
+    experience -= experienceRequiredForLevel();
+    playerLevel++;
+  }
+}
+
+function drawExperienceBar() {
+  const barX = 385;
+  const barY = 57;
+  const barWidth = 220;
+  const barHeight = 18;
+  const required = experienceRequiredForLevel();
+
+  push();
+  textAlign(LEFT, CENTER);
+  textSize(18);
+  noStroke();
+  fill(255);
+  text("Level " + playerLevel, 320, barY + barHeight / 2);
+  fill(35, 35, 45);
+  rectMode(CORNER);
+  rect(barX, barY, barWidth, barHeight, 5);
+  fill("#54c8e8");
+  rect(barX, barY, barWidth * experience / required, barHeight, 5);
+  fill(255);
+  textAlign(CENTER, CENTER);
+  textSize(12);
+  text(experience + " / " + required + " XP", barX + barWidth / 2, barY + barHeight / 2);
+  pop();
+}
+
 // Restart the current run while keeping the selected mage class.
 function restartRun() {
   dungeon.generateDungeon();
   character.reset(dungeon.rooms[0]);
+  gold = 0;
+  experience = 0;
+  playerLevel = 1;
   spawnEnemies();
 }
 

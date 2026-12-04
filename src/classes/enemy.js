@@ -1,7 +1,8 @@
 // Enemy sprites are horizontal sprite sheets. Collision boxes are kept
 // independent from their rendered size so spells can reuse getHitbox().
 class Enemy {
-  constructor({ type, image, frameWidth, frameHeight, frameCount, size, speed, health, aggroRange = Infinity }) {
+  constructor({ type, image, frameWidth, frameHeight, frameCount, size, speed, health,
+    experienceReward = 5, aggroRange = Infinity }) {
     this.type = type;
     this.image = image;
     this.frameWidth = frameWidth;
@@ -11,6 +12,7 @@ class Enemy {
     this.speed = speed;
     this.maxHealth = health;
     this.health = health;
+    this.experienceReward = experienceReward;
     this.aggroRange = aggroRange;
     this.alwaysChase = false;
     this.isAgro = false;
@@ -88,13 +90,23 @@ class Enemy {
 
   updateIdleMovement() {}
 
+  getCurrentAnimation() {
+    return {
+      image: this.image,
+      frameWidth: this.frameWidth,
+      frameHeight: this.frameHeight,
+      frame: this.frame
+    };
+  }
+
   display() {
+    const animation = this.getCurrentAnimation();
     push();
     imageMode(CENTER);
     translate(this.x, this.y);
     scale(this.direction, 1);
-    image(this.image, 0, 0, this.size, this.size,
-      this.frame * this.frameWidth, 0, this.frameWidth, this.frameHeight);
+    image(animation.image, 0, 0, this.size, this.size,
+      animation.frame * animation.frameWidth, 0, animation.frameWidth, animation.frameHeight);
 
     if (this.showHitbox) {
       noFill();
@@ -142,7 +154,7 @@ class Enemy {
 class Bat extends Enemy {
   constructor(image) {
     super({ type: "bat", image, frameWidth: 32, frameHeight: 32, frameCount: 12,
-      size: 48, speed: 4.2, health: 2, aggroRange: 220 });
+      size: 48, speed: 4.2, health: 2, experienceReward: 5, aggroRange: 220 });
     this.frameDuration = 80;
     this.idleFrameRange = [0, 5];
     this.agroTransitionFrame = 6;
@@ -170,7 +182,7 @@ class Bat extends Enemy {
 class SlimeFrog extends Enemy {
   constructor(image) {
     super({ type: "slime-frog", image, frameWidth: 48, frameHeight: 48, frameCount: 12,
-      size: 72, speed: 1.15, health: 5 });
+      size: 72, speed: 1.15, health: 5, experienceReward: 10 });
     this.frameDuration = 100;
   }
 }
@@ -180,7 +192,7 @@ class SlimeFrog extends Enemy {
 class Snake extends Enemy {
   constructor(image) {
     super({ type: "snake", image, frameWidth: 48, frameHeight: 32, frameCount: 12,
-      size: 32, speed: 2.3, health: 3, aggroRange: 120 });
+      size: 32, speed: 2.3, health: 3, experienceReward: 5, aggroRange: 120 });
     this.frameDuration = 80;
     this.alwaysChase = true;
     this.idleFrameRange = [0, 3];
@@ -195,11 +207,215 @@ class Snake extends Enemy {
 
 //The Tack Rat is similar to the Mage Rat but instead they use their tail to attack
 
+class TackRat extends Enemy {
+  constructor(image, attackImage) {
+    super({ type: "tack-rat", image, frameWidth: 64, frameHeight: 64, frameCount: 12,
+      size: 72, speed: 2.2, health: 4, experienceReward: 15 });
+    this.attackImage = attackImage;
+    this.attackFrame = 0;
+    this.attackFrameCount = 14;
+    this.attackFrameDuration = 100;
+    this.attackStartedAt = 0;
+    this.attackDamageFrame = 8;
+    this.attackDamageApplied = false;
+    this.attackRange = 145;
+    this.nextAttackAt = 0;
+    this.attacking = false;
+    this.frameDuration = 130;
+    this.idleFrameRange = [0, 12];
+    this.hitbox = { width: 42, height: 40 };
+  }
+
+  update(player) {
+    const dx = player.x - this.x;
+    const dy = player.y - this.y;
+    const distance = Math.hypot(dx, dy);
+
+    if (this.attacking) {
+      this.updateTailAttack(distance);
+    } else if (distance > this.attackRange) {
+      this.updateAnimation();
+      this.move(dx / distance, dy / distance, this.speed);
+      if (dx !== 0) this.direction = dx < 0 ? -1 : 1;
+    } else {
+      this.updateAnimation();
+      if (millis() >= this.nextAttackAt) {
+        this.attacking = true;
+        this.attackFrame = 0;
+        this.attackStartedAt = millis();
+        this.attackDamageApplied = false;
+        if (dx !== 0) this.direction = dx < 0 ? -1 : 1;
+      }
+    }
+    this.tryContactDamage(player);
+  }
+
+  updateTailAttack(distance) {
+    const elapsed = millis() - this.attackStartedAt;
+    this.attackFrame = Math.min(
+      Math.floor(elapsed / this.attackFrameDuration),
+      this.attackFrameCount - 1
+    );
+
+    if (this.attackFrame >= this.attackDamageFrame && !this.attackDamageApplied) {
+      this.attackDamageApplied = true;
+      if (distance <= this.attackRange + 30) damagePlayer(1);
+    }
+    if (elapsed >= this.attackFrameCount * this.attackFrameDuration) {
+      this.attacking = false;
+      this.nextAttackAt = millis() + 600;
+    }
+  }
+
+  getCurrentAnimation() {
+    if (this.attacking) {
+      return { image: this.attackImage, frameWidth: 64, frameHeight: 64, frame: this.attackFrame };
+    }
+    return super.getCurrentAnimation();
+  }
+}
+
+class MageProjectile {
+  constructor(x, y, player) {
+    this.x = x;
+    this.y = y;
+    const angle = Math.atan2(player.y - y, player.x - x);
+    this.vx = Math.cos(angle) * 3.2;
+    this.vy = Math.sin(angle) * 3.2;
+    this.speed = 3.2;
+    this.homingUntil = millis() + 2000;
+    this.destroyed = false;
+    this.radius = 10;
+  }
+
+  update(player) {
+    if (this.destroyed) return;
+    if (millis() < this.homingUntil) {
+      const targetAngle = Math.atan2(player.y - this.y, player.x - this.x);
+      let angle = Math.atan2(this.vy, this.vx);
+      let difference = targetAngle - angle;
+      while (difference > Math.PI) difference -= Math.PI * 2;
+      while (difference < -Math.PI) difference += Math.PI * 2;
+      angle += constrain(difference, -0.045, 0.045);
+      this.vx = Math.cos(angle) * this.speed;
+      this.vy = Math.sin(angle) * this.speed;
+    }
+
+    this.x += this.vx;
+    this.y += this.vy;
+    if (this.x - this.radius <= 0 || this.x + this.radius >= width ||
+        this.y - this.radius <= 0 || this.y + this.radius >= height) {
+      this.destroyed = true;
+      return;
+    }
+
+    const box = player.getHitbox();
+    const nearestX = constrain(this.x, box.left, box.right);
+    const nearestY = constrain(this.y, box.top, box.bottom);
+    if (Math.hypot(this.x - nearestX, this.y - nearestY) <= this.radius) {
+      this.destroyed = true;
+      damagePlayer(1);
+    }
+  }
+
+  display() {
+    if (this.destroyed) return;
+    push();
+    noStroke();
+    fill(205, 95, 255);
+    circle(this.x, this.y, this.radius * 2);
+    fill(245, 215, 255);
+    circle(this.x - 3, this.y - 3, 6);
+    pop();
+  }
+}
+
+class MageRat extends Enemy {
+  constructor(image) {
+    super({ type: "mage-rat", image, frameWidth: 64, frameHeight: 64, frameCount: 21,
+      size: 72, speed: 1.6, health: 5, experienceReward: 15 });
+    this.frameDuration = 130;
+    this.idleFrameRange = [0, 9];
+    this.castFrameRange = [9, 21];
+    this.castFrame = 9;
+    this.castFrameLastAt = 0;
+    this.castFrameDuration = 110;
+    this.castProjectileFrame = 6;
+    this.castProjectileCreated = false;
+    this.attacking = false;
+    this.nextAttackAt = 0;
+    this.preferredRangeMin = 245;
+    this.preferredRangeMax = 365;
+    this.attackRange = 600;
+    this.projectiles = [];
+    this.hitbox = { width: 42, height: 42 };
+  }
+
+  update(player) {
+    const dx = player.x - this.x;
+    const dy = player.y - this.y;
+    const distance = Math.hypot(dx, dy);
+    for (const projectile of this.projectiles) projectile.update(player);
+    this.projectiles = this.projectiles.filter(projectile => !projectile.destroyed);
+
+    if (this.attacking) {
+      this.updateCast(player);
+      this.tryContactDamage(player);
+      return;
+    }
+
+    this.updateAnimation();
+    if (distance > this.preferredRangeMax) {
+      this.move(dx / distance, dy / distance, this.speed);
+    } else if (distance < this.preferredRangeMin && distance > 0) {
+      this.move(-dx / distance, -dy / distance, this.speed);
+    }
+    if (dx !== 0) this.direction = dx < 0 ? -1 : 1;
+    if (distance <= this.attackRange && millis() >= this.nextAttackAt) {
+      this.attacking = true;
+      this.castFrame = this.castFrameRange[0];
+      this.castFrameLastAt = millis();
+      this.castProjectileCreated = false;
+    }
+    this.tryContactDamage(player);
+  }
+
+  updateCast(player) {
+    if (millis() - this.castFrameLastAt < this.castFrameDuration) return;
+    this.castFrameLastAt = millis();
+    this.castFrame++;
+    if (this.castFrame === this.castFrameRange[0] + this.castProjectileFrame && !this.castProjectileCreated) {
+      this.projectiles.push(new MageProjectile(this.x, this.y, player));
+      this.castProjectileCreated = true;
+    }
+    if (this.castFrame >= this.castFrameRange[1]) {
+      this.attacking = false;
+      this.nextAttackAt = millis() + 1100;
+    }
+  }
+
+  getCurrentAnimation() {
+    return {
+      image: this.image,
+      frameWidth: this.frameWidth,
+      frameHeight: this.frameHeight,
+      frame: this.attacking ? Math.min(this.castFrame, this.frameCount - 1) : this.frame
+    };
+  }
+
+  display() {
+    super.display();
+    for (const projectile of this.projectiles) projectile.display();
+  }
+}
+
 function createRandomEnemy(images) {
   const constructors = [
     () => new Bat(images.bat),
     () => new SlimeFrog(images.frog),
-    () => new Snake(images.snake)
+    () => new Snake(images.snake),
+    () => new TackRat(images.tackRat, images.tackRatAttack),
+    () => new MageRat(images.mageRat)
   ];
   return random(constructors)();
 }
