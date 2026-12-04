@@ -50,12 +50,24 @@ class Character {
     this.showHitbox = false;
 
     this.currentRoom = null;
+<<<<<<< Updated upstream
+=======
+    this.maxHealth = PLAYER_MAX_HEALTH;
+    this.health = PLAYER_MAX_HEALTH;
+    this.lastDamageAt = -Infinity;
+
+    this.hitEnemiesThisCast = new Set();
+
+    this.projectiles = [];
+    this.spellSpawnedThisCast = false;
+>>>>>>> Stashed changes
   }
   // Updates current animation and direction of character
   update(){
     this.updateMovement();
     this.updateActions();
     this.fixDurations();
+    this.updateSpells();
   }
   
   updateSpells(){
@@ -69,6 +81,24 @@ class Character {
     scale(this.direction, 1);
     this.playAnimation();
     pop();
+
+    for (const proj of this.projectiles) {
+      proj.display(this.showHitbox);
+    }
+
+    //Shows the hitboxes of spells
+    if (this.showHitbox) {
+      const spellBox = this.getSpellHitbox();
+      if (spellBox) {
+        push();
+        noFill();
+        stroke(255, 200, 0);
+        strokeWeight(2);
+        rectMode(CORNERS);
+        rect(spellBox.left, spellBox.top, spellBox.right, spellBox.bottom);
+        pop();
+      }
+    }
   }
   
 
@@ -296,6 +326,7 @@ class Character {
         this.spell3 = this.fireImages[3];
         this.spell4 = this.fireImages[4];
         this.spell5 = this.fireImages[5];
+        this.fireballImg = this.fireImages[6];
         break;
       case "ice":
         console.log("You are an ice mage!")
@@ -337,12 +368,32 @@ class Character {
   reset(startingRoom) {
     this.x = 450;
     this.y = 450;
+<<<<<<< Updated upstream
+=======
+    this.health = this.maxHealth;
+    this.lastDamageAt = -Infinity;
+    this.casting = false;
+    this.action = "idle";
+    this.prevAction = "";
+    this.currentRoom = startingRoom;
+    this.projectiles = [];
+  }
+>>>>>>> Stashed changes
 
     this.currentRoom = startingRoom;
   }
 
   // Check whether the player can enter another room
   tryTransition(dungeon, direction) {
+<<<<<<< Updated upstream
+=======
+    this.projectiles = [];
+    // Keep exits locked until every living enemy in this room is defeated.
+    if ((this.currentRoom.enemies || []).some(enemy => enemy.health > 0)) {
+      return false;
+    }
+
+>>>>>>> Stashed changes
     let nextRoom = dungeon.getNeighbor(
       this.currentRoom,
       direction
@@ -539,22 +590,146 @@ class Character {
     if (keyIsDown(49)){ // 1 key
       this.action = "Spell1";
       this.casting = true;
+      this.hitEnemiesThisCast.clear();
+      this.spellSpawnedThisCast = false;
     }
     if (keyIsDown(50)){ // 2 key
       this.action = "Spell2";
       this.casting = true;
+      this.hitEnemiesThisCast.clear();
+      this.spellSpawnedThisCast = false;
     }
     if (keyIsDown(51)){ // 3 key
       this.action = "Spell3";
       this.casting = true;
+      this.hitEnemiesThisCast.clear();
+      this.spellSpawnedThisCast = false;
     }
     if (keyIsDown(52)){ // 4 key
       this.action = "Spell4";
       this.casting = true;
+      this.hitEnemiesThisCast.clear();
+      this.spellSpawnedThisCast = false;
     }
     if (keyIsDown(53)){ // 5 key
       this.action = "Spell5";
       this.casting = true;
+      this.hitEnemiesThisCast.clear();
+      this.spellSpawnedThisCast = false;
+    }
+  }
+
+  getSpellHitbox() {
+    if (!this.casting || !this.action.startsWith("Spell")) return null;
+
+    const spellData = {
+      fire: {
+        Spell1: [15, 1, 86, 126, 1, 3],
+        Spell2: [-1, -5, 254, 254, 3, 10],
+        Spell3: [92, 1, 240, 126, 4, 18],
+        Spell4: [124, 1, 304, 126, 2, 6],
+        Spell5: [11, 1, 78, 126, 4, 14]
+      },
+      ice: {
+        Spell1: [26, 1, 108, 126, 2, 6],
+        Spell2: [36, 1, this.size, 126, 3, 12],
+        Spell3: [108, 1, 272, 126, 3, 12],
+        Spell4: [67, -5, 190, 138, 2, 7],
+        Spell5: [62, -1, 180, 154, 2, 7]
+      },
+      grass: {
+        Spell1: [46, 1, 148, 126, 2, 8],
+        Spell2: [79, 1, 214, 126, 3, 9],
+        Spell3: [58, 1, 172, 126, 4, 16],
+        Spell4: [50, 1, 156, 126, 4, 15],
+        Spell5: [24, 1, 104, 126, 3, 9]
+      }
+    }
+
+    const config = spellData[this.element]?.[this.action];
+    if (!config) return null;
+
+    const [offsetX, offsetY, w, h, startFrame, endFrame] = config;
+
+    if (this.currentFrame < startFrame || this.currentFrame > endFrame) {
+      return null;
+    }
+
+    const centerX = this.x + offsetX * this.direction;
+    const centerY = this.y + offsetY;
+
+    return {
+      left: centerX - w / 2,
+      right: centerX + w / 2,
+      top: centerY - h / 2,
+      bottom: centerY + h / 2
+    };
+  }
+
+  getSpellDamage() {
+    switch (this.action) {
+      case "Spell1": return 1;
+      case "Spell2": return 2;
+      case "Spell3": return 2;
+      case "Spell4": return 3;
+      case "Spell5": return 3;
+      default: return 1;
+    }
+  }
+
+  updateSpells() {
+    // Spawn Fire Spell 1 projectile once during the release frame
+    if (
+      this.casting &&
+      this.element === "fire" &&
+      this.action === "Spell1" &&
+      this.currentFrame === 2 &&
+      !this.spellSpawnedThisCast
+    ) {
+      this.spellSpawnedThisCast = true;
+      this.projectiles.push(
+        new Projectile({
+          x: this.x + 35 * this.direction,
+          y: this.y + 4,
+          direction: this.direction,
+          speed: 11,
+          damage: 1,
+          radius: 16,
+          img: this.fireballImg,
+          frameCount: 5,
+          frameDuration: 70
+        })
+      );
+    }
+
+    // Update active projectiles
+    const enemies = this.currentRoom?.enemies || [];
+    for (const proj of this.projectiles) {
+      proj.update(enemies);
+    }
+    this.projectiles = this.projectiles.filter(proj => proj.active);
+
+    // Keep your melee/AoE spell hitbox check for non-projectile spells
+    if (this.element === "fire" && this.action === "Spell1") return;
+
+    const spellHitbox = this.getSpellHitbox();
+    if (!spellHitbox || !this.currentRoom) return;
+
+    const damage = this.getSpellDamage();
+    for (const enemy of enemies) {
+      if (this.hitEnemiesThisCast.has(enemy)) continue;
+
+      const enemyBox = enemy.getHitbox();
+      const overlaps =
+        spellHitbox.left < enemyBox.right &&
+        spellHitbox.right > enemyBox.left &&
+        spellHitbox.top < enemyBox.bottom &&
+        spellHitbox.bottom > enemyBox.top;
+
+      if (overlaps) {
+        enemy.takeDamage(damage);
+        this.hitEnemiesThisCast.add(enemy);
+      }
     }
   }
 }

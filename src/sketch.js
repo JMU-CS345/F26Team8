@@ -30,6 +30,7 @@ function preload() {
     loadImage("src/assets/Fire/F3.png"),
     loadImage("src/assets/Fire/F4.png"),
     loadImage("src/assets/Fire/F5.png"),
+    loadImage("src/assets/Fire/Fire 1_1.png"),
   ];
   iceImages = [
     loadImage("src/assets/Ice/Mage1.png"),
