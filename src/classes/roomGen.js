@@ -6,6 +6,8 @@ class RoomGen {
     this.x = x;
     this.y = y;
     this.type = type;
+    this.enemies = [];
+    this.goldPickups = [];
 
     this.connections = {
       up: false,
