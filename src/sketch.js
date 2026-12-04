@@ -10,6 +10,13 @@ let grassImg;
 let classSelection;
 let isSelectingClass = true;
 let roomData;
+<<<<<<< Updated upstream
+=======
+let enemyImages;
+let gold = 0;
+let experience = 0;
+let playerLevel = 1;
+>>>>>>> Stashed changes
 let introMusic;
 let titleScreen;
 let gameState = "title";
@@ -25,8 +32,20 @@ function preload() {
 
 function setup() {
   createCanvas(960, 640); //width, height
+<<<<<<< Updated upstream
   titleScreen = new TitleScreen();
   
+=======
+
+  titleScreen = new TitleScreen;
+
+  noSmooth(); // keep this last please
+  frameRate(60);
+
+  introMusic = new Audio("src/assets/IntroMusicV4.mp3");
+  introMusic.loop = true;
+
+>>>>>>> Stashed changes
   // Generate the dungeon
   dungeon = new Dungeon();
   dungeon.generateDungeon();
@@ -53,6 +72,10 @@ function draw() {
     titleScreen.drawTitleScreen();
     return;
   }
+<<<<<<< Updated upstream
+=======
+
+>>>>>>> Stashed changes
   background(35);
 
   cursor("src/assets/Cursor.png")
@@ -66,9 +89,13 @@ function draw() {
   }
 
   // Draw temporary doorway indicators
+<<<<<<< Updated upstream
   room.drawDoors(character.currentRoom);
 
   
+=======
+  room.drawDoors(character.currentRoom, hasLivingEnemies(character.currentRoom));
+>>>>>>> Stashed changes
 }
 
 function keyPressed() {
@@ -117,6 +144,7 @@ function keyPressed() {
   }
 }
 
+<<<<<<< Updated upstream
 function mousePressed() {
   if (gameState === "title" && titleScreen.handleClick()) {
     startGame();
@@ -126,4 +154,16 @@ function mousePressed() {
 function startGame() {
   gameState = "game";
   introMusic.play().catch((err) => console.error("Audio failed:", err));
+=======
+function startGame() {
+  gameState = "game";
+  introMusic.play().catch((err) => console.error("Audio failed:", err));
+}
+
+
+function mousePressed() {
+  if (gameState === "title" && titleScreen.handleClick()) {
+    startGame();
+  }
+>>>>>>> Stashed changes
 }

@@ -14,9 +14,17 @@ class TitleScreen {
 
     // Draws the whole title screen
     drawTitleScreen() {
+<<<<<<< Updated upstream
         background(12, 10, 28);
         this.drawTitle();
         this.drawButton();
+=======
+        push();
+        background(12, 10, 28);
+        this.drawTitle();
+        this.drawButton();
+        pop();
+>>>>>>> Stashed changes
     }
 
     drawTitle() {
