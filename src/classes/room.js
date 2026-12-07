@@ -3,6 +3,7 @@ class Room {
     constructor(img, roomData) {
         this.img = img;
         this.roomData = roomData; // necessary
+        this.currentlyLocked;
     }
     
 
@@ -24,7 +25,7 @@ class Room {
         return "room10";
     }
 
-    loadRoom(currentRoom) {
+    loadRoom(currentRoom, exitsLocked) {
         let roomType = this.roomData[this.getRoomType(currentRoom)];
         imageMode(CORNER);
         console.log("Rows:", roomType.length);
@@ -65,22 +66,22 @@ class Room {
                         image(this.img, (j * 64),(i * 64), 64, 64, 64, 32, 32, 32);
                         break;
                     case "TD":
-                        image(this.img, (j * 64),(i * 64), 64, 64, 64, 128, 32, 32);
+                        this.doorlock(i,j,exitsLocked, curTile);
                         break;
                     case "BD":
-                        image(this.img, (j * 64),(i * 64), 64, 64, 64, 96, 32, 32);
+                        this.doorlock(i,j,exitsLocked, curTile);
                         break;
                     case "SD1":
-                        image(this.img, (j * 64),(i * 64), 64, 64, 0, 96, 32, 32);
+                        this.doorlock(i,j,exitsLocked, curTile);
                         break;
                     case "SD1_1":
-                        image(this.img, (j * 64),(i * 64), 64, 64, 0, 128, 32, 32);
+                        this.doorlock(i,j,exitsLocked, curTile);
                         break;
                     case "SD2":
-                        image(this.img, (j * 64),(i * 64), 64, 64, 32, 96, 32, 32);
+                        this.doorlock(i,j,exitsLocked, curTile);
                         break;
                     case "SD2_1":
-                        image(this.img, (j * 64),(i * 64), 64, 64, 32, 128, 32, 32);
+                        this.doorlock(i,j,exitsLocked, curTile);
                         break;
                 }
                 
@@ -152,5 +153,54 @@ class Room {
     }
     //ROOMS
   
-    
+    doorlock(i,j,exitsLocked,curTile){
+        if (exitsLocked){
+            // this.currentlyLocked = true;
+            switch (curTile){
+                case "TD":
+                    image(this.img, (j * 64),(i * 64), 64, 64, 64, 192, 32, 32);
+                    break;
+                case "BD":
+                    image(this.img, (j * 64),(i * 64), 64, 64, 64, 160, 32, 32);
+                    break;
+                case "SD1":
+                    image(this.img, (j * 64),(i * 64), 64, 64, 0, 160, 32, 32);
+                    break;
+                case "SD1_1":
+                    image(this.img, (j * 64),(i * 64), 64, 64, 0, 192, 32, 32);
+                    break;
+                case "SD2":
+                    image(this.img, (j * 64),(i * 64), 64, 64, 32, 160, 32, 32);
+                    break;
+                case "SD2_1":
+                    image(this.img, (j * 64),(i * 64), 64, 64, 32, 192, 32, 32);
+                    break;
+                
+            }
+        } else if (this.currentlyLocked == true && this.exitsLocked == false){  
+            return;
+        }else {
+            switch (curTile){
+                case "TD":
+                    image(this.img, (j * 64),(i * 64), 64, 64, 64, 128, 32, 32);
+                    break;
+                case "BD":
+                    image(this.img, (j * 64),(i * 64), 64, 64, 64, 96, 32, 32);
+                    break;
+                case "SD1":
+                    image(this.img, (j * 64),(i * 64), 64, 64, 0, 96, 32, 32);
+                    break;
+                case "SD1_1":
+                    image(this.img, (j * 64),(i * 64), 64, 64, 0, 128, 32, 32);
+                    break;
+                case "SD2":
+                    image(this.img, (j * 64),(i * 64), 64, 64, 32, 96, 32, 32);
+                    break;
+                case "SD2_1":
+                    image(this.img, (j * 64),(i * 64), 64, 64, 32, 128, 32, 32);
+                    break;
+                
+            }
+        }
+    }
 }
