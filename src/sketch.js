@@ -12,20 +12,22 @@ let fireSpells = [];
 let classSelection;
 let isSelectingClass = true;
 let roomData;
+let titleScreen;
+let gameState = "title";
 let enemyImages;
 let gold = 0;
 let experience = 0;
 let playerLevel = 1;
 
 function preload() {
-  roomImg = loadImage("src/assets/Room.png")
+  roomImg = loadImage("src/assets/Room2.png")
   charImg = loadImage("src/assets/character.png");
   roomData = loadJSON("src/rooms.json");
 
   //they do nothing but break when deleted so...
-  fireImg = loadImage("src/assets/fire.png");
-  iceImg = loadImage("src/assets/ice.png");
-  grassImg = loadImage("src/assets/grass.png");
+  fireImg = loadImage("src/assets/Fire/Fire.png");
+  iceImg = loadImage("src/assets/Ice/Ice.png");
+  grassImg = loadImage("src/assets/Grass/Grass.png");
 
   fireImages = [
     loadImage("src/assets/Fire/Mage2.png"),
@@ -63,11 +65,23 @@ function preload() {
   };
   
 }
+console.log(typeof TitleScreen);
 
 function setup() {
   createCanvas(960, 640); //width, height
 
+
+
+  console.log("Before title");
+  titleScreen = new TitleScreen();
+  console.log("After title", titleScreen);
+
+
+
   // Generate the dungeon
+
+
+
   dungeon = new Dungeon();
   dungeon.generateDungeon();
 
@@ -83,20 +97,30 @@ function setup() {
   // Start in the starting room
   character.setRoom(dungeon.rooms[0]);
   spawnEnemies();
-  noSmooth(); // keep this last please
   frameRate(60);
+
+  introMusic = new Audio("src/assets/Audio/Intro.mp3");
+  introMusic.loop = true;
+
+  noSmooth(); // keep this last please
+  pixelDensity(2);
+  
 }
 
 function draw() {
+  if (gameState == "title"){
+    //background(255);
+    titleScreen.drawTitleScreen();
+    return;
+  }
   background(35);
 
-  cursor("src/assets/Cursor.png")
+  cursor("src/assets/Cursor.png");
   //room.loadRoom();
-  room.loadRoom(character.currentRoom);
+  room.loadRoom(character.currentRoom, hasLivingEnemies(character.currentRoom));
 
-  if (isSelectingClass) {
-    classSelection.draw();
-  } else {
+  
+  if (!isSelectingClass){
     character.movement(dungeon);
     character.update();
     updateCurrentRoomEnemies();
@@ -109,7 +133,10 @@ function draw() {
     drawExperienceBar();
   }
   
-
+  if (isSelectingClass || !classSelection.finished) {
+    classSelection.remove = !isSelectingClass;
+    classSelection.draw();
+  }
   // Draw temporary doorway indicators
   room.drawDoors(character.currentRoom, hasLivingEnemies(character.currentRoom));
 
@@ -306,6 +333,10 @@ function damagePlayer(amount = 1) {
 
 
 function keyPressed() {
+  if (gameState === "title") {
+  if (titleScreen.handleKey(key)) startGame();
+  return;
+}
   // Press R to regenerate the dungeon
   if (key === "i" || key === "I") {
     character.showHitbox = !character.showHitbox;
@@ -317,6 +348,13 @@ function keyPressed() {
 
   if (key === "k" || key === "K") {
     damageAllEnemiesInCurrentRoom();
+  }
+  if (key === "p" || key === "P") {
+    if (introMusic.paused) {
+      introMusic.play().catch((err) => console.error("Audio failed:", err));
+    } else {
+      introMusic.pause();
+    }
   }
 
   // Class selection buttons (Q, E, F)
@@ -339,4 +377,14 @@ function keyPressed() {
   }
 }
 
+function mousePressed() {
+  if (gameState === "title" && titleScreen.handleClick()) {
+    startGame();
+  }
+}
+
+function startGame() {
+  gameState = "game";
+  introMusic.play().catch((err) => console.error("Audio failed:", err));
+}
 
