@@ -50,7 +50,7 @@ _
 |6         |As a player I want to see what enemies are doing.            |2          |Ta'zyah       |Yes       |Ta'zyah           |
 |7         |As a player I want enemies that can react to the environment and the player            |3          |Thomas       |Yes       |Thomas           |
 |8         |As a player I want to earn money as I explore the dungeon            |1          |Caden       |Yes       |Caden           |
-|9         |As a player I want to save my progress between play sessions            |2          |Ta'zyah/Thomas       |No       |           |
+|9         |As a player I want to save my progress between play sessions            |2          |Ta'zyah/Thomas       |No       |N/A           |
 |10         |As a player, I want to be able to heal.            |1          |Caden       |Yes       |Thomas           |
 |11         |As a player, I should be able to use spells to attack enemies            |2          |Ta'zyah/Caden       |Partly       |Ta'zyah/Caden           |
 |12         |As a player I want to level up            |1          |Caden       |Partly       |Thomas/Caden           |
