@@ -1,5 +1,5 @@
 
-const PLAYER_SIZE = 128;
+const PLAYER_SIZE = 96;
 const PLAYER_SPEED = 5;
 const DOOR_WIDTH = 180;
 
@@ -51,6 +51,7 @@ class Character {
     this.showHitbox = false;
 
     this.currentRoom = null;
+    this.visitedRooms = [];
     this.maxHealth = PLAYER_MAX_HEALTH;
     this.health = PLAYER_MAX_HEALTH;
     this.lastDamageAt = -Infinity;
@@ -115,7 +116,7 @@ class Character {
               this.durations = Array(5).fill(80);
               break;
             case "ice":
-              this.durations = Array(8).fill(100);
+              this.durations = Array(8).fill(70); //[100,100,100,90,90,90,80,80] //Array(8).fill(100);
               break;
             case "grass":
               this.durations = Array(11).fill(70);
@@ -195,6 +196,7 @@ class Character {
       if (this.action.startsWith("Spell")){
         this.casting = false;
         this.action ="idle";
+        this.currentFrame = 0;
       } else {
         this.currentFrame = 0;
       }
@@ -220,15 +222,15 @@ class Character {
           case "fire":
             advance = this.currentFrame * 43;
             //      src      posx posy sizex       sizey, xloc,   y loc
-            image(this.spell1, 15, 1, 86, 126, advance, 0, 43.1, 63);
+            image(this.spell1, 11.25, .75, 64.5, 94.5, advance, 0, 43, 63);
             break;
           case "ice":
             advance = this.currentFrame * 54;
-            image(this.spell1, 26, 1, 108, 126, advance, 0, 54, 63);
+            image(this.spell1, 19.5, .75, 81, 94.5, advance, 0, 54, 63);
             break;
           case "grass":
             advance = this.currentFrame * 74;
-            image(this.spell1, 46, 1, 148, 126, advance, 0, 74, 63);
+            image(this.spell1, 34.5, .75, 111, 94.5, advance, 0, 74, 63);
             break;
         }
         break;
@@ -237,15 +239,15 @@ class Character {
           case "fire":
             advance = this.currentFrame * 127;
             //      src      posx posy sizex       sizey, xloc,   y loc
-            image(this.spell2, -1, -5, 254, 254, advance, 0, 127, 127);
+            image(this.spell2, -.75, -3.75, 190.5, 190.5, advance, 0, 127.1, 127.1);
             break;
           case "ice":
             advance = this.currentFrame * 64;
-            image(this.spell2, 36, 1,this.size, 126, advance, 0, 64);
+            image(this.spell2, 27, .75,this.size, 94.5, advance, 0, 64);
             break;
           case "grass":
             advance = this.currentFrame * 107;
-            image(this.spell2, 79, 1, 214, 126, advance, 0, 107, 63);
+            image(this.spell2, 59.25, .75, 160.5, 94.5, advance, 0, 107, 63);
             break;
         }
         break;
@@ -253,15 +255,15 @@ class Character {
         switch (this.element){
           case "fire":
             advance = this.currentFrame * 120;
-            image(this.spell3, 92, 1, 240, 126, advance, 0, 120, 63);
+            image(this.spell3, 69, .75, 180, 94.5, advance, 0, 120, 63);
             break;
           case "ice":
             advance = this.currentFrame * 136;
-            image(this.spell3, 108, 1, 272, 126, advance, 0, 136, 69);
+            image(this.spell3, 81, .75, 204, 94.5, advance, 0, 136, 69);
             break;
           case "grass":
             advance = this.currentFrame * 86;
-            image(this.spell3, 58, 1, 172, 126, advance, 0, 86, 63);
+            image(this.spell3, 43.5, .75, 129, 94.5, advance, 0, 86, 63);
             break;
         }
         break;
@@ -269,15 +271,15 @@ class Character {
         switch (this.element){
           case "fire":
             advance = this.currentFrame * 152;
-            image(this.spell4, 124, 1, 304, 126, advance, 0, 152, 63);
+            image(this.spell4, 93, .75, 228, 94.5, advance, 0, 152, 63);
             break;
           case "ice":
             advance = this.currentFrame * 95;
-            image(this.spell4, 67, -5,190, 138, advance, 0, 95, 69);
+            image(this.spell4, 50.25, -3.75, 142.5, 103.5, advance, 0, 95, 69);
             break;
           case "grass":
             advance = this.currentFrame * 78;
-            image(this.spell4, 50, 1, 156, 126, advance, 0, 78, 63);
+            image(this.spell4, 37.5, .75, 117, 94.5, advance, 0, 78, 63);
             break;
         }
         break;
@@ -285,15 +287,15 @@ class Character {
         switch (this.element){
           case "fire":
             advance = this.currentFrame * 39;
-            image(this.spell5, 11, 1,78, 126, advance, 0, 39, 63);
+            image(this.spell5, 8.25, .75, 58.5, 94.5, advance, 0, 39, 63);
             break;
           case "ice":
             advance = this.currentFrame * 90;
-            image(this.spell5, 62, -1,180, 154, advance, 0, 90, 77);
+            image(this.spell5, 46.5, -.75, 135, 115.5, advance, 0, 90, 77);
             break;
           case "grass":
             advance = this.currentFrame * 52;
-            image(this.spell5, 24, 1, 104, 126, advance, 0, 52, 63);
+            image(this.spell5, 18, .75, 78, 94.5, advance, 0, 52, 63);
             break;
         }
 
@@ -686,7 +688,7 @@ class Character {
       this.spellSpawnedThisCast = true;
       this.projectiles.push(
         new Projectile({
-          x: this.x + 35 * this.direction,
+          x: this.x + 15 * this.direction,
           y: this.y + 4,
           direction: this.direction,
           speed: 11,
