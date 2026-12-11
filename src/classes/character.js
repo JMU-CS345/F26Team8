@@ -14,6 +14,7 @@ const PLAYER_MAX_HEALTH = 5;
 class Character {
   constructor(fireImages, iceImages, grassImages, death) {
     //this.img = img;
+    //this.item = item;
     this.death = death;
     this.element = element;
     this.fireImages = fireImages;
@@ -654,6 +655,12 @@ class Character {
       this.casting = true;
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
+    }
+    if (keyIsDown(54)){
+      this.itemAction = "health";
+    }
+    if (keyIsDown(55)){
+      this.itemAction = "Item"
     }
   }
 
