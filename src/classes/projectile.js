@@ -92,3 +92,96 @@ class Projectile {
     }
   }
 }
+
+
+// Class for fire spell 5
+class FirePillar {
+  constructor({ x, y, img, damage = 2, frameCount = 9, frameDuration = 75, width = 33, height = 72 }) {
+    this.x = x;
+    this.y = y;
+    this.img = img;
+    this.damage = damage;
+    this.frameCount = frameCount;
+    this.frameDuration = frameDuration;
+    this.width = width;
+    this.height = height;
+
+    this.currentFrame = 0;
+    this.lastFrameAt = millis();
+    this.active = true;
+    this.hitEnemies = new Set();
+  }
+
+  update(enemies) {
+    if (!this.active) return;
+
+    if (millis() - this.lastFrameAt >= this.frameDuration) {
+      this.currentFrame++;
+      this.lastFrameAt = millis();
+
+      if (this.currentFrame >= this.frameCount) {
+        this.active = false;
+        return;
+      }
+    }
+
+    // Active damage frames (skips frame 0 spawn anticipation and frame 8 dissipation)
+    if (this.currentFrame >= 1 && this.currentFrame <= 7) {
+      const box = this.getHitbox();
+      for (const enemy of enemies) {
+        if (enemy.health <= 0 || this.hitEnemies.has(enemy)) continue;
+
+        const enemyBox = enemy.getHitbox();
+        const overlaps =
+          box.left < enemyBox.right &&
+          box.right > enemyBox.left &&
+          box.top < enemyBox.bottom &&
+          box.bottom > enemyBox.top;
+
+        if (overlaps) {
+          enemy.takeDamage(this.damage);
+          this.hitEnemies.add(enemy);
+        }
+      }
+    }
+  }
+
+  getHitbox() {
+    return {
+      left: this.x - this.width / 2,
+      right: this.x + this.width / 2,
+      top: this.y - this.height / 2,
+      bottom: this.y + this.height / 2
+    };
+  }
+
+  display(showHitbox = false) {
+    if (!this.active || !this.img) return;
+
+    const frameW = this.img.width / this.frameCount;
+    const frameH = this.img.height;
+    const drawScale = 1.5;
+
+    push();
+    imageMode(CENTER);
+    image(
+      this.img,
+      this.x, this.y,
+      frameW * drawScale, frameH * drawScale,
+      this.currentFrame * frameW, 0,
+      frameW, frameH
+    );
+    pop();
+
+    if (showHitbox) {
+      const box = this.getHitbox();
+      push();
+      noFill();
+      stroke(255, 120, 0);
+      strokeWeight(2);
+      rectMode(CORNERS);
+      rect(box.left, box.top, box.right, box.bottom);
+      pop();
+    }
+  }
+}

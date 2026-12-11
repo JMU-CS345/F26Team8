@@ -60,6 +60,10 @@ class Character {
 
     this.projectiles = [];
     this.spellSpawnedThisCast = false;
+
+    // Fire spell 5 stuff
+    this.pillars = [];
+    this.pendingPillars = [];
   }
   // Updates current animation and direction of character
   update(){
@@ -82,10 +86,16 @@ class Character {
       proj.display(this.showHitbox);
     }
 
+    for (const pillar of this.pillars) {
+      pillar.display(this.showHitbox);
+    }
+
     //Shows the hitboxes of spells
     if (this.showHitbox) {
       const spellBox = this.getSpellHitbox();
-      if (spellBox) {
+      const isSpawnedSpell = this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5");
+
+      if (spellBox && !isSpawnedSpell) {
         push();
         noFill();
         stroke(255, 200, 0);
@@ -324,6 +334,7 @@ class Character {
         this.spell4 = this.fireImages[4];
         this.spell5 = this.fireImages[5];
         this.fireballImg = this.fireImages[6];
+        this.firePillarImg = this.fireImages[7];
         break;
       case "ice":
         console.log("You are an ice mage!")
@@ -374,6 +385,8 @@ class Character {
     this.projectiles = [];
     this.hitEnemiesThisCast.clear();
     this.spellSpawnedThisCast = false;
+    this.pillars = [];
+    this.pendingPillars = [];
   }
 
   // Apply one point of damage. Returns true when this hit causes death.
@@ -421,6 +434,9 @@ class Character {
     // Switch to the neighboring room
     this.projectiles = [];
     this.currentRoom = nextRoom;
+
+    this.pillars = [];
+    this.pendingPillars = [];
 
     // Place the player just inside the opposite doorway
     switch (direction) {
@@ -623,25 +639,25 @@ class Character {
 
     const spellData = {
       fire: {
-        Spell1: [15, 1, 86, 126, 1, 3],
-        Spell2: [-1, -5, 254, 254, 3, 10],
-        Spell3: [92, 1, 240, 126, 4, 18],
-        Spell4: [124, 1, 304, 126, 2, 6],
-        Spell5: [11, 1, 78, 126, 4, 14]
+        Spell1: [11.25, 0.75, 64.5, 94.5, 1, 3],
+        Spell2: [-0.75, -3.75, 190.5, 190.5, 3, 10],
+        Spell3: [69, 0.75, 180, 94.5, 4, 18],
+        Spell4: [93, 0.75, 228, 94.5, 2, 6],
+        Spell5: [8.25, 0.75, 58.5, 94.5, 4, 14]
       },
       ice: {
-        Spell1: [26, 1, 108, 126, 2, 6],
-        Spell2: [36, 1, this.size, 126, 3, 12],
-        Spell3: [108, 1, 272, 126, 3, 12],
-        Spell4: [67, -5, 190, 138, 2, 7],
-        Spell5: [62, -1, 180, 154, 2, 7]
+        Spell1: [19.5, 0.75, 81, 94.5, 2, 6],
+        Spell2: [27, 0.75, this.size, 94.5, 3, 12],
+        Spell3: [81, 0.75, 204, 94.5, 3, 12],
+        Spell4: [50.25, -3.75, 142.5, 103.5, 2, 7],
+        Spell5: [46.5, -0.75, 135, 115.5, 2, 7]
       },
       grass: {
-        Spell1: [46, 1, 148, 126, 2, 8],
-        Spell2: [79, 1, 214, 126, 3, 9],
-        Spell3: [58, 1, 172, 126, 4, 16],
-        Spell4: [50, 1, 156, 126, 4, 15],
-        Spell5: [24, 1, 104, 126, 3, 9]
+        Spell1: [34.5, 0.75, 111, 94.5, 2, 8],
+        Spell2: [59.25, 0.75, 160.5, 94.5, 3, 9],
+        Spell3: [43.5, 0.75, 129, 94.5, 4, 16],
+        Spell4: [37.5, 0.75, 117, 94.5, 4, 15],
+        Spell5: [18, 0.75, 78, 94.5, 3, 9]
       }
     }
 
@@ -701,6 +717,58 @@ class Character {
       );
     }
 
+    // Queue 4-7 fire pillars along a path on Fire Spell 5 release frame
+    if (
+      this.casting &&
+      this.element === "fire" &&
+      this.action === "Spell5" &&
+      this.currentFrame === 4 &&
+      !this.spellSpawnedThisCast
+    ) {
+      this.spellSpawnedThisCast = true;
+      const count = floor(random(4, 8));
+      const spacing = 60;
+      const spawnInterval = 110;
+      const waveAmplitude = random(-10, 10);
+
+      for (let i = 0; i < count; i++) {
+        const px = constrain(
+          this.x + this.direction * (55 + i * spacing),
+          66,
+          width - 66
+        );
+        const py = constrain(
+          this.y + Math.sin(i * 0.9) * waveAmplitude,
+          80,
+          height - 80
+        );
+
+        this.pendingPillars.push({
+          x: px,
+          y: py,
+          spawnAt: millis() + i * spawnInterval
+        });
+      }
+    }
+
+    // Spawn queued pillars sequentially as their timers arrive
+    for (let i = this.pendingPillars.length - 1; i >= 0; i--) {
+      const next = this.pendingPillars[i];
+      if (millis() >= next.spawnAt) {
+        this.pillars.push(
+          new FirePillar({
+            x: next.x,
+            y: next.y,
+            img: this.firePillarImg,
+            damage: 2,
+            frameCount: 9,
+            frameDuration: 75
+          })
+        );
+        this.pendingPillars.splice(i, 1);
+      }
+    }
+
     // Update active projectiles
     const enemies = this.currentRoom?.enemies || [];
     for (const proj of this.projectiles) {
@@ -708,8 +776,16 @@ class Character {
     }
     this.projectiles = this.projectiles.filter(proj => proj.active);
 
-    // Keep your melee/AoE spell hitbox check for non-projectile spells
-    if (this.element === "fire" && this.action === "Spell1") return;
+    // Update active fire pillars
+    for (const pillar of this.pillars) {
+      pillar.update(enemies);
+    }
+    this.pillars = this.pillars.filter(pillar => pillar.active);
+
+    // Skip stationary melee hitbox for projectile and pillar spells
+    if (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) {
+      return;
+    }
 
     const spellHitbox = this.getSpellHitbox();
     if (!spellHitbox || !this.currentRoom) return;
