@@ -1,6 +1,5 @@
-let advance = 0;
 
-class temptrans{
+class TempTrans{
     constructor(images){
         this.images = images;
         this.transition = "";
@@ -9,6 +8,7 @@ class temptrans{
         this.lastFrameUpdate = 0;
         this.restarted = false;
         this.finished = false;
+        this.deathdelay = 1000;
     }
 
     start(name){
@@ -51,8 +51,8 @@ class temptrans{
         switch(this.transition) {
             
             case "death":
-                advance = this.currentFrame * 240;
-                image(this.images, 0,0, 960, 640, advance, 0, 240, 160);
+                let adv = this.currentFrame * 240;
+                image(this.images, 0,0, 960, 640, adv, 0, 240, 160);
                 if (this.currentFrame === 13 && !this.restarted){
                     this.restarted = true;
                 }

@@ -7,7 +7,7 @@ let charImg;
 let fireImg;
 let iceImg;
 let death = [];
-
+let deathTime = 0;
 let deathTrans;
 let transition;
 let grassImg;
@@ -100,7 +100,9 @@ function setup() {
 
   dungeon = new Dungeon();
   dungeon.generateDungeon();
-  transition = new temptrans(deathTrans);
+  console.log("temptrans:", typeof temptrans);
+  console.log("deathTrans:", deathTrans);
+  transition = new TempTrans(deathTrans);
   // Create the room background renderer
   room = new Room(roomImg, roomData);
 
@@ -129,7 +131,13 @@ function draw() {
     titleScreen.drawTitleScreen();
     return;
   }
-  background(35);
+
+  if (character.dead) {
+    background(0);
+    character.update();
+    character.display();
+  } else {
+    background(35);
 
   cursor("src/assets/Cursor.png");
   //room.loadRoom();
@@ -155,16 +163,22 @@ function draw() {
     classSelection.remove = !isSelectingClass;
     classSelection.draw();
   }
+  }
+  
 
   /*if (character.dead){
 
   }*/
 
   if (character.dead && character.action === "death" && character.currentFrame === character.durations.length - 1 && transition.transition === ""){
+    if (millis() - deathTime >= transition.deathdelay)
     transition.start("death");
   }
   // Draw temporary doorway indicators
-  room.drawDoors(character.currentRoom, hasLivingEnemies(character.currentRoom));
+  if(!character.dead){
+    room.drawDoors(character.currentRoom, hasLivingEnemies(character.currentRoom));
+  }
+  
 
   if (transition.transition !== ""){
     transition.update();
@@ -367,7 +381,7 @@ function restartRun() {
 function damagePlayer(amount = 1) {
   if (character.dead) return;
   if (character.takeDamage(amount)){
-    //deathTime = millis();
+    deathTime = millis();
 
     for (const roomGen of dungeon.rooms) {
     roomGen.enemies = [];
