@@ -115,6 +115,34 @@ class Room {
         // Right doorway
         fill(!currentRoom.connections.right ? "red" : exitsLocked ? "orange" : "lime");
         rect(960 - doorThickness / 2, 320, doorThickness, doorSize);
+
+        if (currentRoom.type === "boss" && currentRoom.nextFloorRoom) {
+            // A small floor hatch appears closed during the fight and opens
+            // once the boss is defeated.
+            const hatchOpen = !exitsLocked;
+            push();
+            rectMode(CENTER);
+            stroke(hatchOpen ? "#ffe18a" : "#6b5360");
+            strokeWeight(4);
+            fill(hatchOpen ? "#352b3d" : "#765c68");
+            rect(width / 2, height / 2, 94, 42, 7);
+            if (hatchOpen) {
+                noFill();
+                stroke("#e9c66e");
+                rect(width / 2, height / 2, 70, 24, 4);
+                line(width / 2 - 30, height / 2 + 9, width / 2 + 28, height / 2 - 11);
+                noStroke();
+                fill(255, 235, 175);
+                textAlign(CENTER, CENTER);
+                textSize(12);
+                text("Press E", width / 2, height / 2 - 34);
+            } else {
+                noStroke();
+                fill(255, 220, 120);
+                circle(width / 2 + 34, height / 2, 7);
+            }
+            pop();
+        }
     }
     
 

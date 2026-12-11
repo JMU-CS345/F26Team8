@@ -1,8 +1,7 @@
 
 const GRID_SPACING = 110;
 
-const MAX_ROOMS = 15;
-const NORMAL_ROOMS = MAX_ROOMS - 3;
+const BOSS_FLOORS = 3;
 
 class Dungeon {
   constructor() {
@@ -73,30 +72,49 @@ class Dungeon {
 
   generateDungeon() {
     this.rooms = [];
-
-    // Create starting room
-    this.rooms.push(new RoomGen(0, 0, "starting"));
-
-    // Generate normal rooms
-    for (let i = 0; i < NORMAL_ROOMS; i++) {
-      let available = this.getAvailablePositions();
-
-      let position = random(available);
-
-      this.addRoom(position, "normal");
+    const bossTypes = ["lightning-rat", "giant-slime", "horde"];
+    // Each run visits all three miniboss floors in a different order.
+    for (let i = bossTypes.length - 1; i > 0; i--) {
+      const j = floor(random(i + 1));
+      [bossTypes[i], bossTypes[j]] = [bossTypes[j], bossTypes[i]];
     }
 
-    // Generate treasure room
-    let available = this.getAvailablePositions();
-    let treasurePosition = random(available);
+    let previousBossRoom = null;
+    for (let floorNumber = 1; floorNumber <= BOSS_FLOORS; floorNumber++) {
+      // Floors are separate room networks connected by boss hatches. Each
+      // network has a randomized number of ordinary rooms before its boss.
+      const floorOriginX = (floorNumber - 1) * 100;
+      const floorEntry = new RoomGen(floorOriginX, 0,
+        floorNumber === 1 ? "starting" : "normal");
+      floorEntry.floorNumber = floorNumber;
+      this.rooms.push(floorEntry);
+      if (previousBossRoom) previousBossRoom.nextFloorRoom = floorEntry;
 
-    this.addRoom(treasurePosition, "treasure");
+      let parent = floorEntry;
+      const normalRoomCount = floor(random(3, 6));
+      for (let i = 0; i < normalRoomCount; i++) {
+        const position = random(this.getAvailablePositions()
+          .filter(candidate => candidate.parent === parent));
+        this.addRoom(position, "normal");
+        parent = this.rooms[this.rooms.length - 1];
+        parent.floorNumber = floorNumber;
+      }
 
-    // Generate boss room
-    available = this.getAvailablePositions();
-    let bossPosition = random(available);
+      // Keep a treasure room in the floor mix, as in the previous dungeon.
+      const treasurePosition = random(this.getAvailablePositions()
+        .filter(candidate => candidate.parent === parent));
+      this.addRoom(treasurePosition, "treasure");
+      parent = this.rooms[this.rooms.length - 1];
+      parent.floorNumber = floorNumber;
 
-    this.addRoom(bossPosition, "boss");
+      const bossPosition = random(this.getAvailablePositions()
+        .filter(candidate => candidate.parent === parent));
+      this.addRoom(bossPosition, "boss");
+      const bossRoom = this.rooms[this.rooms.length - 1];
+      bossRoom.floorNumber = floorNumber;
+      bossRoom.bossType = bossTypes[floorNumber - 1];
+      previousBossRoom = bossRoom;
+    }
   }
 
   // Find a room connected in the requested direction

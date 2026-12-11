@@ -15,6 +15,7 @@ let roomData;
 let titleScreen;
 let gameState = "title";
 let enemyImages;
+let bossImages;
 let gold = 0;
 let experience = 0;
 let playerLevel = 1;
@@ -62,6 +63,10 @@ function preload() {
     tackRat: loadImage("src/assets/Enemies/TackRat.png"),
     tackRatAttack: loadImage("src/assets/Enemies/TackRat_attack.png"),
     mageRat: loadImage("src/assets/Enemies/MageRat.png")
+  };
+  bossImages = {
+    lightningRat: loadImage("src/assets/Bosses/BossRat.png"),
+    giantSlime: loadImage("src/assets/Bosses/BOSS_Slime.png")
   };
   
 }
@@ -139,6 +144,7 @@ function draw() {
   }
   // Draw temporary doorway indicators
   room.drawDoors(character.currentRoom, hasLivingEnemies(character.currentRoom));
+  drawFloorLabel();
 
 
   
@@ -153,6 +159,34 @@ function spawnEnemies() {
       continue;
     }
     roomGen.goldPickups = [];
+    if (roomGen.type === "boss") {
+      if (roomGen.bossType === "horde") {
+        const hordeType = random(["rats", "creepy-crawlies", "slime-packed"]);
+        const hordeSize = hordeType === "creepy-crawlies" ? 15 : hordeType === "slime-packed" ? 12 : 10;
+        roomGen.enemies = Array.from({ length: hordeSize }, () => {
+          let enemy;
+          if (hordeType === "rats") {
+            enemy = random([
+              () => new MageRat(enemyImages.mageRat),
+              () => new TackRat(enemyImages.tackRat, enemyImages.tackRatAttack)
+            ])();
+          } else if (hordeType === "creepy-crawlies") {
+            enemy = random([() => new Snake(enemyImages.snake), () => new Bat(enemyImages.bat)])();
+          } else {
+            enemy = new SlimeFrog(enemyImages.frog);
+          }
+          enemy.setPosition(random(130, width - 130), random(130, height - 130));
+          return enemy;
+        });
+        continue;
+      }
+      const boss = createFloorBoss(roomGen);
+      if (boss) {
+        boss.setPosition(width / 2, height / 2);
+        roomGen.enemies = [boss];
+      }
+      continue;
+    }
     if (roomGen.type === "treasure") {
       roomGen.goldPickups.push(new GoldPickup(
         random(320, 420),
@@ -178,6 +212,32 @@ function spawnEnemies() {
     enemy.setPosition(x, y);
     roomGen.enemies = [enemy];
   }
+}
+
+function createFloorBoss(roomGen) {
+  if (roomGen.bossType === "lightning-rat") return new LightningRatBoss(bossImages.lightningRat);
+  if (roomGen.bossType === "giant-slime") return new GiantSlimeBoss(bossImages.giantSlime);
+  return null;
+}
+
+function drawFloorLabel() {
+  const currentRoom = character.currentRoom;
+  if (currentRoom?.type !== "boss") return;
+  const bossName = {
+    "lightning-rat": "Lightning Rat",
+    "giant-slime": "Giant Slime",
+    horde: "Enemy Horde"
+  }[currentRoom.bossType];
+  push();
+  noStroke();
+  fill(20, 20, 30, 190);
+  rectMode(CORNER);
+  rect(720, 18, 220, 32, 8);
+  fill(255);
+  textAlign(CENTER, CENTER);
+  textSize(16);
+  text(`Floor ${currentRoom.floorNumber}: ${bossName}`, 830, 34);
+  pop();
 }
 
 function updateCurrentRoomEnemies() {
@@ -248,7 +308,9 @@ function damageEnemiesInCurrentRoom(spellHitbox, amount = 1) {
 
 function damageAllEnemiesInCurrentRoom(amount = 1) {
   const enemies = character.currentRoom.enemies || [];
-  for (const enemy of enemies) enemy.takeDamage(amount);
+  for (const enemy of enemies) {
+    enemy.takeDamage(amount);
+  }
   removeDefeatedEnemies(character.currentRoom);
 }
 
@@ -374,6 +436,10 @@ function keyPressed() {
       character.setClassStats();
       isSelectingClass = false;
     }
+  }
+
+  if ((key === "e" || key === "E") && !isSelectingClass) {
+    character.tryEnterHatch();
   }
 }
 

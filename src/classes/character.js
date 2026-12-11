@@ -385,6 +385,19 @@ class Character {
     return this.health === 0;
   }
 
+  tryEnterHatch() {
+    const room = this.currentRoom;
+    if (!room?.nextFloorRoom || (room.enemies || []).some(enemy => enemy.health > 0)) return false;
+    if (Math.hypot(this.x + this.hitbox.offsetX - width / 2,
+      this.y + this.hitbox.offsetY - height / 2) > 82) return false;
+
+    this.projectiles = [];
+    this.currentRoom = room.nextFloorRoom;
+    this.x = width / 2 - this.hitbox.offsetX;
+    this.y = 72 - this.hitbox.offsetY;
+    return true;
+  }
+
   // Check whether the player can enter another room
   tryTransition(dungeon, direction) {
     // Keep exits locked until every living enemy in this room is defeated.

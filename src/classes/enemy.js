@@ -409,6 +409,115 @@ class MageRat extends Enemy {
   }
 }
 
+// Miniboss 1: a stationary caster that teleports between casts and strikes
+// the player's position after a short, visible warning.
+class LightningRatBoss extends Enemy {
+  constructor(image) {
+    super({ type: "lightning-rat", image, frameWidth: 64, frameHeight: 64,
+      frameCount: 12, size: 112, speed: 0, health: 30, experienceReward: 50 });
+    this.idleFrameRange = [0, 12];
+    this.frameDuration = 110;
+    this.hitbox = { width: 52, height: 48 };
+    this.nextAttackAt = millis() + 1300;
+    this.strikeAt = 0;
+    this.strikes = [];
+    this.nextTeleportAt = millis() + 4200;
+  }
+
+  update(player) {
+    this.updateAnimation();
+    if (millis() >= this.nextTeleportAt) {
+      this.x = random(150, width - 150);
+      this.y = random(150, height - 150);
+      this.nextTeleportAt = millis() + random(3800, 5200);
+    }
+    if (this.strikes.length === 0 && millis() >= this.nextAttackAt) {
+      const pattern = floor(random(3));
+      if (pattern === 0) {
+        this.strikes = [{ x: player.x, y: player.y, radius: 58 }];
+      } else if (pattern === 1) {
+        this.strikes = [-1, 0, 1].flatMap(column => [-1, 0, 1]
+          .filter(row => column === 0 || row === 0)
+          .map(row => ({ x: player.x + column * 100, y: player.y + row * 100, radius: 42 })));
+      } else {
+        this.strikes = Array.from({ length: 3 }, () => ({
+          x: random(100, width - 100), y: random(100, height - 100), radius: 48
+        }));
+      }
+      this.strikeAt = millis() + 750;
+    }
+    if (this.strikes.length > 0 && millis() >= this.strikeAt) {
+      if (this.strikes.some(strike => Math.hypot(player.x - strike.x, player.y - strike.y) < strike.radius + 18)) {
+        damagePlayer(1);
+      }
+      this.strikes = [];
+      this.nextAttackAt = millis() + 950;
+    }
+    this.tryContactDamage(player);
+  }
+
+  display() {
+    super.display();
+    if (this.strikes.length === 0) return;
+    push();
+    noFill();
+    stroke(255, 225, 75);
+    strokeWeight(4);
+    for (const strike of this.strikes) circle(strike.x, strike.y, strike.radius * 2);
+    pop();
+  }
+}
+
+// Miniboss 2: leaps toward the player and briefly leaves a damaging slime
+// patch at each landing point.
+class GiantSlimeBoss extends Enemy {
+  constructor(image) {
+    super({ type: "giant-slime", image, frameWidth: 128, frameHeight: 128,
+      frameCount: 18, size: 164, speed: 0, health: 38, experienceReward: 60 });
+    this.idleFrameRange = [0, 2];
+    this.frameDuration = 180;
+    this.hitbox = { width: 96, height: 75 };
+    this.nextJumpAt = millis() + 900;
+    this.hazards = [];
+    this.jumpingUntil = 0;
+  }
+
+  update(player) {
+    this.updateAnimation();
+    this.hazards = this.hazards.filter(hazard => hazard.expiresAt > millis());
+    for (const hazard of this.hazards) {
+      if (Math.hypot(player.x - hazard.x, player.y - hazard.y) < hazard.radius + 12 &&
+          millis() - hazard.lastHitAt > 750) {
+        hazard.lastHitAt = millis();
+        damagePlayer(1);
+      }
+    }
+    if (millis() >= this.nextJumpAt) {
+      if (millis() < this.jumpingUntil) return;
+      const dx = player.x - this.x;
+      const dy = player.y - this.y;
+      const distance = Math.hypot(dx, dy) || 1;
+      this.x = constrain(this.x + dx / distance * random(100, 190), 110, width - 110);
+      this.y = constrain(this.y + dy / distance * random(100, 190), 110, height - 110);
+      this.hazards.push({ x: this.x, y: this.y, radius: 48, expiresAt: millis() + 7000, lastHitAt: -Infinity });
+      this.jumpingUntil = millis() + 380;
+      this.nextJumpAt = millis() + random(1450, 2300);
+    }
+    this.tryContactDamage(player);
+  }
+
+  display() {
+    for (const hazard of this.hazards) {
+      push();
+      noStroke();
+      fill(81, 65, 194, 125);
+      ellipse(hazard.x, hazard.y, hazard.radius * 2, hazard.radius);
+      pop();
+    }
+    super.display();
+  }
+}
+
 function createRandomEnemy(images) {
   const constructors = [
     () => new Bat(images.bat),
