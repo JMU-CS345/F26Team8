@@ -64,6 +64,9 @@ class Character {
     // Fire spell 5 stuff
     this.pillars = [];
     this.pendingPillars = [];
+
+    // Fire spell 1 ice beam
+    this.beams = [];
   }
   // Updates current animation and direction of character
   update(){
@@ -90,10 +93,18 @@ class Character {
       pillar.display(this.showHitbox);
     }
 
+    for (const beam of this.beams) {
+      beam.display(this.showHitbox);
+    }
+
     //Shows the hitboxes of spells
     if (this.showHitbox) {
       const spellBox = this.getSpellHitbox();
-      const isSpawnedSpell = this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5");
+      const isSpawnedSpell = (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) || (this.element === "ice" && this.action === "Spell1");
+
+      if (isSpawnedSpell) {
+        return;
+      }
 
       if (spellBox && !isSpawnedSpell) {
         push();
@@ -344,6 +355,7 @@ class Character {
         this.spell3 = this.iceImages[5];
         this.spell4 = this.iceImages[3];
         this.spell5 = this.iceImages[4];
+        this.iceBeamImg = this.iceImages[6];
         break;
       case "grass":
         console.log("You are a grass mage!")
@@ -387,6 +399,7 @@ class Character {
     this.spellSpawnedThisCast = false;
     this.pillars = [];
     this.pendingPillars = [];
+    this.beams = [];
   }
 
   // Apply one point of damage. Returns true when this hit causes death.
@@ -437,6 +450,8 @@ class Character {
 
     this.pillars = [];
     this.pendingPillars = [];
+
+    this.beams = [];
 
     // Place the player just inside the opposite doorway
     switch (direction) {
@@ -769,8 +784,38 @@ class Character {
       }
     }
 
-    // Update active projectiles
+    // Spawn Ice Spell 1 beam once during the release frame
+    if (
+      this.casting &&
+      this.element === "ice" &&
+      this.action === "Spell1" &&
+      this.currentFrame === 3 &&
+      !this.spellSpawnedThisCast
+    ) {
+      this.spellSpawnedThisCast = true;
+      this.beams.push(
+        new IceBeam({
+          startX: this.x + 20 * this.direction,
+          y: this.y + 2,
+          direction: this.direction,
+          img: this.iceBeamImg,
+          damage: 1,
+          beamHeight: 26,
+          duration: 350,
+          frameCount: 1 // Change if Ice 1_1.png is a multi-frame sprite sheet
+        })
+      );
+    }
+    
     const enemies = this.currentRoom?.enemies || [];
+
+    // Update active beams
+    for (const beam of this.beams) {
+      beam.update(enemies, this.x, this.y);
+    }
+    this.beams = this.beams.filter(beam => beam.active);
+
+    // Update active projectiles
     for (const proj of this.projectiles) {
       proj.update(enemies);
     }
@@ -783,7 +828,9 @@ class Character {
     this.pillars = this.pillars.filter(pillar => pillar.active);
 
     // Skip stationary melee hitbox for projectile and pillar spells
-    if (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) {
+    const isSpawnedSpell = (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) || (this.element === "ice" && this.action === "Spell1");
+
+    if (isSpawnedSpell) {
       return;
     }
 

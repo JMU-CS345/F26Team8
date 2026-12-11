@@ -185,3 +185,123 @@ class FirePillar {
     }
   }
 }
+
+//Ice Beam for ice spell 1
+class IceBeam {
+  constructor({ startX, y, direction, img, damage = 1, beamHeight = 26, duration = 350, frameCount = 1, frameDuration = 70 }) {
+    this.startX = startX;
+    this.endX = startX;
+    this.y = y;
+    this.direction = direction;
+    this.img = img;
+    this.damage = damage;
+    this.beamHeight = beamHeight;
+
+    this.createdAt = millis();
+    this.duration = duration;
+    this.frameCount = frameCount;
+    this.frameDuration = frameDuration;
+    this.currentFrame = 0;
+    this.lastFrameAt = millis();
+
+    this.active = true;
+    this.hitEnemies = new Set();
+  }
+
+  update(enemies, casterX = this.startX, casterY = this.y) {
+    if (!this.active) return;
+
+    if (millis() - this.createdAt >= this.duration) {
+      this.active = false;
+      return;
+    }
+
+    if (this.frameCount > 1 && millis() - this.lastFrameAt >= this.frameDuration) {
+      this.currentFrame = (this.currentFrame + 1) % this.frameCount;
+      this.lastFrameAt = millis();
+    }
+
+    // Keep the beam anchored to the mage's hands
+    this.startX = casterX + 20 * this.direction;
+    this.y = casterY + 2;
+
+    // Default endpoint is the inner room wall
+    const wallLimit = this.direction === 1 ? width - 66 : 66;
+    let closestStopX = wallLimit;
+    let closestEnemy = null;
+
+    const top = this.y - this.beamHeight / 2;
+    const bottom = this.y + this.beamHeight / 2;
+
+    // Find the first living enemy blocking the beam along its path
+    for (const enemy of enemies) {
+      if (enemy.health <= 0) continue;
+      const box = enemy.getHitbox();
+
+      const verticalOverlap = top < box.bottom && bottom > box.top;
+      if (!verticalOverlap) continue;
+
+      if (this.direction === 1 && box.right > this.startX && box.left < closestStopX) {
+        closestStopX = Math.max(this.startX, box.left);
+        closestEnemy = enemy;
+      } else if (this.direction === -1 && box.left < this.startX && box.right > closestStopX) {
+        closestStopX = Math.min(this.startX, box.right);
+        closestEnemy = enemy;
+      }
+    }
+
+    this.endX = closestStopX;
+
+    // Damage the enemy that stopped the beam (once per cast)
+    if (closestEnemy && !this.hitEnemies.has(closestEnemy)) {
+      closestEnemy.takeDamage(this.damage);
+      this.hitEnemies.add(closestEnemy);
+    }
+  }
+
+  getHitbox() {
+    return {
+      left: Math.min(this.startX, this.endX),
+      right: Math.max(this.startX, this.endX),
+      top: this.y - this.beamHeight / 2,
+      bottom: this.y + this.beamHeight / 2
+    };
+  }
+
+  display(showHitbox = false) {
+    if (!this.active || !this.img) return;
+
+    const length = Math.abs(this.endX - this.startX);
+    if (length <= 0) return;
+
+    const frameW = this.img.width / this.frameCount;
+    const frameH = this.img.height;
+    const drawHeight = frameH * 1.5;
+
+    push();
+    translate(this.startX, this.y);
+    scale(this.direction, 1);
+    imageMode(CORNER);
+
+    // Draw the beam stretched from the mage to the stopping point
+    image(
+      this.img,
+      0, -drawHeight / 2,
+      length, drawHeight,
+      this.currentFrame * frameW, 0,
+      frameW, frameH
+    );
+    pop();
+
+    if (showHitbox) {
+      const box = this.getHitbox();
+      push();
+      noFill();
+      stroke(100, 220, 255);
+      strokeWeight(2);
+      rectMode(CORNERS);
+      rect(box.left, box.top, box.right, box.bottom);
+      pop();
+    }
+  }
+}

@@ -46,6 +46,7 @@ function preload() {
     loadImage("src/assets/Ice/I3.png"),
     loadImage("src/assets/Ice/I4.png"),
     loadImage("src/assets/Ice/I5.png"),
+    loadImage("src/assets/Ice/Ice 1_1.png"),
   ];
   grassImages = [
     loadImage("src/assets/Grass/Mage3.png"),
