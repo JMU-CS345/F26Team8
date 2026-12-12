@@ -16,11 +16,10 @@ let classSelection;
 let isSelectingClass = true;
 let roomData;
 let introMusic;
+let shopMusic;
+let musicMuted = false;
 let titleScreen;
-let gameState = "title";
-
-// Previously undeclared globals (used by gold.js and the HUD).
-// NOTE: `element` is already declared in character.js, so it is NOT redeclared here.
+let gameState = "title"; 
 let gold = 0;
 let experience = 0;
 let playerLevel = 1;
@@ -36,8 +35,6 @@ let shopTransImg;
 let shopTransition;
 let pendingState = null; // scene to switch to when the shop transition hits its midpoint
 
-// p5 never finishes preload() if an image fails to load without a failure callback,
-// which leaves a blank page. These wrappers log the missing file and keep going.
 function loadImg(path) {
   return loadImage(path, () => {}, () => console.warn("MISSING ASSET: " + path));
 }
@@ -96,29 +93,27 @@ function preload() {
 
   deathTrans = loadImg("src/assets/deathTrans.png");
 
-  // Overworld (shop) assets - rename paths to match your files.
-  shopTransImg = loadImg("src/assets/shopTrans.png");
+   
+  shopTransImg = loadImg("src/assets/ToShop.png");
   overworldImgs = {
-    bg: loadImg("src/assets/Overworld/Overworld.png"),
-    shopkeeper: loadImg("src/assets/Overworld/Shopkeeper.png"),
-    sign: loadImg("src/assets/Overworld/Sign.png"),
-    sold: loadImg("src/assets/Overworld/Sold.png"),
-    mace: loadImg("src/assets/Overworld/Mace.png"),
-    sword: loadImg("src/assets/Overworld/Sword.png"),
-    shield: loadImg("src/assets/Overworld/Shield.png"),
-    stick: loadImg("src/assets/Overworld/Stick.png"),
-    frisbee: loadImg("src/assets/Overworld/Frisbee.png"),
-    healthPotion: loadImg("src/assets/Overworld/HealthPotion.png"),
-    expPotion: loadImg("src/assets/Overworld/ExpPotion.png")
+    bg: loadImg("src/assets/Overworld/Overworld.png"), 
+    shopkeeper: loadImg("src/assets/Overworld/Shopkeeper.png"), 
+    sign: loadImg("src/assets/Overworld/Exit.png"), 
+    sold: loadImg("src/assets/Overworld/sold.png"), 
+    mace: loadImg("src/assets/Overworld/mace.png"), 
+    sword: loadImg("src/assets/Overworld/sword.png"), 
+    shield: loadImg("src/assets/Overworld/Shield.png"), 
+    stick: loadImg("src/assets/Overworld/stick.png"), 
+    healthPotion: loadImg("src/assets/Overworld/pot1.png"),
+    expPotion: loadImg("src/assets/Overworld/pot2.png") 
   };
 }
 
 function setup() {
-  pixelDensity(2); // must come before createCanvas / noSmooth
+  pixelDensity(2); 
   createCanvas(960, 640); // width, height
   titleScreen = new TitleScreen();
 
-  // Generate the dungeon
   dungeon = new Dungeon();
   dungeon.generateDungeon();
 
@@ -126,16 +121,12 @@ function setup() {
   shopTransition = new TempTrans(shopTransImg);
   overworld = new Overworld(overworldImgs);
 
-  // Create the room background renderer
   room = new Room(roomImg, roomData);
 
-  // Create the player
   character = new Character(fireImages, iceImages, grassImages, death);
 
-  // Character class selection
   classSelection = new ClassSelection();
 
-  // Start in the starting room
   character.setRoom(dungeon.rooms[0]);
   spawnEnemies();
   frameRate(60);
@@ -143,7 +134,10 @@ function setup() {
   introMusic = new Audio("src/assets/Audio/Intro.mp3");
   introMusic.loop = true;
 
-  noSmooth(); // keep this last please
+  shopMusic = new Audio("src/assets/Audio/OverworldV1.mp3");
+  shopMusic.loop = true;
+
+  noSmooth(); 
 }
 
 function draw() {
@@ -155,7 +149,6 @@ function draw() {
     drawGame();
   }
 
-  // Transitions go last so they are drawn on top of everything.
   updateDeathTransition();
   updateShopTransition();
 }
@@ -171,7 +164,6 @@ function drawShop() {
 function drawGame() {
   background(35);
 
-  // Doors stay locked while the current room still has living enemies.
   const exitsLocked = hasLivingEnemies(character.currentRoom);
   room.loadRoom(character.currentRoom, exitsLocked);
 
@@ -180,18 +172,16 @@ function drawGame() {
     return;
   }
 
-  // ---- Update (paused while the shop transition plays) ----
   const frozen = shopTransition.transition !== "";
   if (!frozen) {
     if (!character.dead) {
       updateCurrentRoomEnemies();
     }
-    character.movement(dungeon); // movement + room transitions (also draws debug text)
-    character.update();          // animation, input, spells, projectiles
+    character.movement(dungeon);
+    character.update();          
     updateCurrentRoomGold();
   }
 
-  // ---- Display ----
   displayCurrentRoomGold();
   displayCurrentRoomEnemies();
   character.display();
@@ -199,6 +189,15 @@ function drawGame() {
   drawHealth();
   drawGoldCounter();
   drawExperienceBar();
+}
+
+function switchMusic(next) {
+  const from = next === "shop" ? introMusic : shopMusic;
+  const to = next === "shop" ? shopMusic : introMusic;
+  from.pause();
+  if (!musicMuted) {
+    to.play().catch((err) => console.error("Audio failed:", err));
+  }
 }
 
 // Start a scene change covered by the shop transition (ignored if one is already playing).
@@ -220,6 +219,7 @@ function updateShopTransition() {
       isSelectingClass = false; // class was picked before heading to the shop
       overworld.enter();        // restock shelves
     }
+    switchMusic(pendingState);
     gameState = pendingState;
     pendingState = null;
   }
@@ -451,16 +451,17 @@ function keyPressed() {
     return;
   }
 
-  // Toggle music (works in the shop too)
   if (key === "p" || key === "P") {
-    if (introMusic.paused) {
-      introMusic.play().catch((err) => console.error("Audio failed:", err));
+    const m = gameState === "shop" ? shopMusic : introMusic;
+    if (m.paused) {
+      musicMuted = false;
+      m.play().catch((err) => console.error("Audio failed:", err));
     } else {
-      introMusic.pause();
+      musicMuted = true;
+      m.pause();
     }
   }
 
-  // The shop is mouse-only; ignore the game/debug keys there.
   if (gameState === "shop") return;
 
   // Press I to toggle hitboxes
@@ -484,8 +485,12 @@ function keyPressed() {
     damageAllEnemiesInCurrentRoom();
   }
 
+  // Brings you to the shop 
+  if ((key === "o" || key === "O") && !isSelectingClass) {
+    changeState("shop");
+  }
+
   // Class selection buttons (Q, E, F)
-  // After picking, transition to the shop (isSelectingClass is cleared at the midpoint).
   if (isSelectingClass && shopTransition.transition === "") {
     let picked = null;
     if (key === "q" || key === "Q") picked = "fire";
@@ -494,12 +499,11 @@ function keyPressed() {
     if (picked) {
       element = picked;
       character.setClassStats();
-      changeState("shop");
+      isSelectingClass = false;
     }
   }
 }
 
-// Character.keyReleased() is marked "DO NOT DELETE", so forward p5's event to it.
 function keyReleased() {
   if (character && !isSelectingClass) character.keyReleased();
 }
@@ -509,7 +513,7 @@ function mousePressed() {
     startGame();
     return;
   }
-  // Clicking the sign in the shop heads to the dungeon (class selection is already done).
+  // Clicking the sign in the shop heads to the dungeon 
   if (gameState === "shop" && shopTransition.transition === "") {
     if (overworld.handleClick() === "exit") changeState("game");
   }

@@ -1,4 +1,3 @@
-
 const PLAYER_SIZE = 96;
 const PLAYER_SPEED = 5;
 const DOOR_WIDTH = 180;
@@ -12,8 +11,10 @@ const PLAYER_HITBOX_OFFSET_Y = 10;
 const PLAYER_MAX_HEALTH = 5;
 
 class Character {
-  constructor(fireImages, iceImages, grassImages) {
+  constructor(fireImages, iceImages, grassImages, death) {
     //this.img = img;
+    //this.item = item;
+    this.death = death;
     this.element = element;
     this.fireImages = fireImages;
     this.iceImages = iceImages;
@@ -24,7 +25,7 @@ class Character {
 
     this.size = PLAYER_SIZE;
 
-
+    this.dead = false;
     this.direction = 1;
     this.action = "idle";
     this.prevAction = "";
@@ -40,6 +41,7 @@ class Character {
     this.spell3 = "";
     this.spell4 = "";
     this.spell5 = "";
+    this.deathAni = "";
     this.setClassStats();
 
     this.hitbox = {
@@ -54,13 +56,25 @@ class Character {
     this.visitedRooms = [];
     this.maxHealth = PLAYER_MAX_HEALTH;
     this.health = PLAYER_MAX_HEALTH;
+    this.hitFlash = 0;
     this.lastDamageAt = -Infinity;
 
     this.hitEnemiesThisCast = new Set();
 
+    this.inventory = inventory;
+
     this.projectiles = [];
     this.spellSpawnedThisCast = false;
   }
+
+  hasItem(type) {
+    return this.inventory.includes(type);
+  }
+
+  countItem(type) {
+    return this.inventory.filter(item => item === type).length;
+  }
+
   // Updates current animation and direction of character
   update(){
     this.updateMovement();
@@ -75,7 +89,11 @@ class Character {
     imageMode(CENTER);
     translate(this.x, this.y);
     scale(this.direction, 1);
+    if (millis() < this.hitFlash){
+      tint(255,0,0);
+    }
     this.playAnimation();
+    noTint();
     pop();
 
     for (const proj of this.projectiles) {
@@ -104,6 +122,9 @@ class Character {
       this.durations =[];
 
       switch (this.action) {
+        case "death":
+          this.durations = Array(12).fill(80);
+          break;
         case "idle":
           this.durations = [100];
           break;
@@ -181,34 +202,45 @@ class Character {
       this.lastframeUpdate = millis();
     }
   }
+
   //Animation Controller
   playAnimation(){
     
     if (this.durations.length === 0){
       return;
     }
-    let duration = this.durations[this.currentFrame];
 
-    if (millis() - this.lastframeUpdate >= duration) {
-    this.currentFrame++;
+    if (this.action === "death" && this.currentFrame >= this.durations.length - 1){
+      this.currentFrame = this.durations.length - 1;
+    } else {
+      let duration = this.durations[this.currentFrame];
 
-    if (this.currentFrame >= this.durations.length){
-      if (this.action.startsWith("Spell")){
-        this.casting = false;
-        this.action ="idle";
-        this.currentFrame = 0;
-      } else {
-        this.currentFrame = 0;
+      if (millis() - this.lastframeUpdate >= duration) {
+        this.currentFrame++;
+
+        if (this.currentFrame >= this.durations.length){
+          if (this.action.startsWith("Spell")){
+            this.casting = false;
+            this.action ="idle";
+            this.currentFrame = 0;
+          } else if (this.action === "death"){ 
+            this.currentFrame = this.durations.length - 1;
+          } else {
+            this.currentFrame = 0;
+          }
+        }
+      this.lastframeUpdate = millis();
       }
-      
-      
     }
-    this.lastframeUpdate = millis();
-  }
+  
     
 
   // Switches Character display based on animation state for spells atm
     switch (this.action){
+      case "death":
+        advance = this.currentFrame * 91;
+        image(this.deathAni, 41.5, 0, 136.5, 96, advance, 0 , 91, 64);
+        break;
       case "idle":
         image(this.img, 0, 0, this.size, this.size, 0, 0, 64);
         break;
@@ -324,6 +356,7 @@ class Character {
         this.spell4 = this.fireImages[4];
         this.spell5 = this.fireImages[5];
         this.fireballImg = this.fireImages[6];
+        this.deathAni = this.death[0];
         break;
       case "ice":
         console.log("You are an ice mage!")
@@ -333,6 +366,7 @@ class Character {
         this.spell3 = this.iceImages[5];
         this.spell4 = this.iceImages[3];
         this.spell5 = this.iceImages[4];
+        this.deathAni = this.death[1];
         break;
       case "grass":
         console.log("You are a grass mage!")
@@ -342,6 +376,7 @@ class Character {
         this.spell3 = this.grassImages[3];
         this.spell4 = this.grassImages[4];
         this.spell5 = this.grassImages[5];
+        this.deathAni = this.death[2];
         break;
     }
   }
@@ -369,6 +404,7 @@ class Character {
     this.lastDamageAt = -Infinity;
     this.casting = false;
     this.action = "idle";
+    this.dead = false;
     this.prevAction = "";
     this.currentRoom = startingRoom;
     this.projectiles = [];
@@ -379,9 +415,16 @@ class Character {
   // Apply one point of damage. Returns true when this hit causes death.
   takeDamage(amount = 1) {
     if (!Number.isFinite(amount) || amount <= 0) return false;
+
     if (millis() - this.lastDamageAt < 700) return false;
     this.lastDamageAt = millis();
     this.health = Math.max(0, this.health - amount);
+    this.hitFlash = millis() + 130;
+    if (this.health <= 0){
+      this.health = 0;
+      this.dead = true;
+      this.projectiles = [];
+    }
     return this.health === 0;
   }
 
@@ -449,6 +492,9 @@ class Character {
     let dx = 0;
     let dy = 0;
     
+    if (this.dead){
+      return;
+    }
     
     //image(this.img, this.x, this.y, this.size, this.size, 0, 0, 64);
     // Get movement input
@@ -565,7 +611,7 @@ class Character {
 
   //movement helper
   updateMovement(){
-    if (this.casting === true){
+    if (this.casting === true || this.dead === true){
       return;
     }
     if (keyIsDown(LEFT_ARROW) && (this.action == "motion" || this.action == "idle")){
@@ -583,6 +629,10 @@ class Character {
   }
 
   updateActions(){
+    if (this.dead){
+      this.action = "death";
+      return;
+    }
     if (this.casting === true){
       return;
     }
@@ -615,6 +665,12 @@ class Character {
       this.casting = true;
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
+    }
+    if (keyIsDown(54)){
+      this.itemAction = "health";
+    }
+    if (keyIsDown(55)){
+      this.itemAction = "Item"
     }
   }
 
@@ -678,6 +734,9 @@ class Character {
 
   updateSpells() {
     // Spawn Fire Spell 1 projectile once during the release frame
+    if (this.dead){
+      return;
+    }
     if (
       this.casting &&
       this.element === "fire" &&

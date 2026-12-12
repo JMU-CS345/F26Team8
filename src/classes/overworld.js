@@ -14,7 +14,6 @@ const OW_SPRITE = {
   sword: [41, 9],
   shield: [21, 19],
   stick: [11, 19],
-  frisbee: [22, 6],
   healthPotion: [18, 21],
   expPotion: [13, 18]
 };
@@ -24,7 +23,7 @@ const OW_SPRITE = {
 const OW_LAYOUT = {
   shopkeeper: { x: 175, y: 185 },           // top-left of the 196x276 sprite
   sign: { x: 812, y: 488 },                 // top-left (exit sign, bottom right)
-  textBox: { x: 200, y: 506, w: 565, h: 105 }, // description area on the counter
+  textBox: { x: 500, y: 506, w: 565, h: 105 }, // description area on the counter
   topBig: { x: 680, bottom: 261 },          // sword / mace
   topSmall: { x: 531, bottom: 258 },        // stick / shield / frisbee
   potions: [
@@ -35,17 +34,15 @@ const OW_LAYOUT = {
 };
 
 const BIG_ITEMS = ["sword", "mace"];
-const SMALL_ITEMS = ["stick", "shield", "frisbee"];
+const SMALL_ITEMS = ["stick", "shield"];
 
-// Placeholder names, prices and descriptions - edit freely.
 const SHOP_ITEMS = {
-  sword:        { name: "Sword",         price: 50, desc: "A sharp blade. Placeholder description." },
-  mace:         { name: "Mace",          price: 60, desc: "Heavy and bonky. Placeholder description." },
-  stick:        { name: "Stick",         price: 15, desc: "It's a stick. Placeholder description." },
-  shield:       { name: "Shield",        price: 30, desc: "Blocks things. Placeholder description." },
-  frisbee:      { name: "Frisbee",       price: 20, desc: "Throwable. Placeholder description." },
-  healthPotion: { name: "Health Potion", price: 25, desc: "Restores health. Placeholder description." },
-  expPotion:    { name: "Exp Potion",    price: 20, desc: "Grants experience. Placeholder description." }
+  sword:        { name: "Sword",         price: 50, desc: "Sword" },
+  mace:         { name: "Mace",          price: 60, desc: "Mace" },
+  stick:        { name: "Stick",         price: 15, desc: "Stick" },
+  shield:       { name: "Shield",        price: 30, desc: "Shield" },
+  healthPotion: { name: "Health Potion", price: 25, desc: "Health" },
+  expPotion:    { name: "Exp Potion",    price: 20, desc: "EXP" }
 };
 
 // Equipment is bought once and shows a SOLD placard on later visits.
@@ -54,7 +51,7 @@ const ownedEquipment = new Set();
 let inventory = [];
 
 class Overworld {
-  // imgs: { bg, shopkeeper, sign, sold, sword, mace, shield, stick, frisbee, healthPotion, expPotion }
+  // imgs: { bg, shopkeeper, sign, sold, sword, mace, shield, stick, healthPotion, expPotion }
   constructor(imgs) {
     this.imgs = imgs;
     this.stock = [];
@@ -117,8 +114,6 @@ class Overworld {
     });
   }
 
-  // ---------- Update ----------
-
   update() {
     this.updateHover();
     this.updateShopkeeper();
@@ -173,8 +168,6 @@ class Overworld {
     }
   }
 
-  // ---------- Input ----------
-
   // Returns "exit" when the sign is clicked, otherwise null.
   handleClick() {
     if (this.hovered === "sign") return "exit";
@@ -191,8 +184,7 @@ class Overworld {
     gold -= info.price;
     entry.sold = true;
     if (!entry.type.endsWith("Potion")) ownedEquipment.add(entry.type); // potions can be re-bought
-    inventory.push(entry.type);
-    // TODO: apply the item's effect to the character here.
+    character.inventory.push(entry.type);
 
     this.hovered = null;
     this.skMode = "thanks";
@@ -205,8 +197,6 @@ class Overworld {
     this.message = text;
     this.messageUntil = millis() + ms;
   }
-
-  // ---------- Display ----------
 
   drawSprite(img, key, frame, x, y) {
     const [pw, ph] = OW_SPRITE[key];
@@ -224,7 +214,7 @@ class Overworld {
     this.drawSprite(this.imgs.shopkeeper, "shopkeeper", this.skFrame,
       OW_LAYOUT.shopkeeper.x, OW_LAYOUT.shopkeeper.y);
 
-    // Items (frame 1 = yellow selection border) or SOLD placards
+    // Items 
     for (let i = 0; i < this.stock.length; i++) {
       const e = this.stock[i];
       if (e.sold) {
