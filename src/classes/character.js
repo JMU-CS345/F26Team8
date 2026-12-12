@@ -5,6 +5,8 @@ const DOOR_WIDTH = 180;
 
 let element = "";
 let advance = 0;
+let itemAdvance = 0;
+let healAdvance = 0;
 // Collision dimensions are independent from the rendered sprite size.
 const PLAYER_HITBOX_WIDTH = 42;
 const PLAYER_HITBOX_HEIGHT = 34;
@@ -12,9 +14,12 @@ const PLAYER_HITBOX_OFFSET_Y = 10;
 const PLAYER_MAX_HEALTH = 5;
 
 class Character {
-  constructor(fireImages, iceImages, grassImages, death) {
+  constructor(fireImages, iceImages, grassImages, death, items, curItem) {
+
+    this.curItem = curItem;
+    this.items = items;
     //this.img = img;
-    //this.item = item;
+    this.item = item;
     this.death = death;
     this.element = element;
     this.fireImages = fireImages;
@@ -24,6 +29,7 @@ class Character {
     this.x = 450;
     this.y = 450;
 
+    this.potionCount = 2;
     this.size = PLAYER_SIZE;
 
     this.dead = false;
@@ -35,6 +41,21 @@ class Character {
     this.currentFrame = 0;
     this.lastframeUpdate = 0;
     this.casting = false;
+
+
+
+    // variables specifically for the items
+    this.itemInUse = false;
+    this.currentItemFrame = 0;
+    this.lastItemFrameUpdate = 0;
+    this.currentHealFrame = 0;
+    this.lastHealFrameUpdate = 0;
+    this.itemDurations = [];
+    this.itemSpawn = false;
+    this.potionInUse = false;
+    this.frisbeeActive = false;
+
+
 
     // intentionally left blank
     this.spell1 = "";
@@ -70,7 +91,9 @@ class Character {
     this.updateMovement();
     this.updateActions();
     this.fixDurations();
+    this.fixItemDurations();
     this.updateSpells();
+    this.updateItems();
   }
   
   // Displays character changes
@@ -83,6 +106,10 @@ class Character {
       tint(255,0,0);
     }
     this.playAnimation();
+    this.playItems();
+    
+    this.heal();
+    
     noTint();
     pop();
 
@@ -105,6 +132,69 @@ class Character {
     }
   }
   
+
+  
+  fixItemDurations() {
+    switch (this.curItem) {
+      case "mace":
+        this.itemDurations = Array(9).fill(60);
+        break;
+      case "sword":
+        this.itemDurations = Array(5).fill(40);
+        break;
+      case "frisbee":
+        this.itemDurations = [100];
+        break;
+      case "stick":
+        this.itemDurations = Array(8).fill(80);
+        break;
+      case "shield":
+        this.itemDurations = Array(5).fill(100);
+        break;
+    }
+  }
+
+  playItems(){
+    if (!this.itemInUse || this.itemDurations.length === 0 || this.action === "death"){
+      return;
+    }
+
+
+    //not fixed yet for items
+
+  
+      let itemDuration = this.itemDurations[this.currentItemFrame];
+
+      if (millis() - this.lastItemFrameUpdate >= itemDuration) {
+        if (this.currentItemFrame < this.itemDurations.length - 1) {
+            this.currentItemFrame++;
+          } else {
+            this.itemInUse = false;
+          }
+          this.lastItemFrameUpdate = millis();
+      }
+    
+
+    switch (this.curItem){
+      case "mace":
+        //118 121
+        itemAdvance = this.currentItemFrame * 118;
+        image(this.items[0], 6, 2.5, 177, 181.5, itemAdvance, 0 , 118, 121);
+        break;
+      case "sword":
+        // 59 65
+        itemAdvance = this.currentItemFrame * 59;
+        image(this.items[1], 23.5, 2, 88.5, 97.5, itemAdvance, 0, 59, 65);
+        break;
+      case "shield":
+        //
+        itemAdvance = this.currentItemFrame * 28;
+        image(this.items[2], -1.25, 1, 43.5, 97.5, itemAdvance, 0, 27.9, 65);
+    }
+  }
+
+
+
 
   fixDurations(){
     if (this.action != this.prevAction){
@@ -193,6 +283,24 @@ class Character {
     }
   }
 
+  heal(){
+    if (!this.potionInUse || this.action === "death") return;
+    let healDuration = 100;
+
+      if (millis() - this.lastHealFrameUpdate >= healDuration) {
+        if (this.currentHealFrame < 6) {
+            this.currentHealFrame++;
+            if (this.currentHealFrame == 2){
+              this.health = Math.min(this.maxHealth, this.health + 1);
+            }
+          } else {
+            this.potionInUse = false;
+          }
+          this.lastHealFrameUpdate = millis();
+      }
+      healAdvance = this.currentHealFrame * 36;
+      image(this.items[5], 3, 1,54, this.size, healAdvance, 0, 36, 64)
+  }
   //Animation Controller
   playAnimation(){
     
@@ -211,7 +319,7 @@ class Character {
         if (this.currentFrame >= this.durations.length){
           if (this.action.startsWith("Spell")){
             this.casting = false;
-            this.action ="idle";
+            this.action = "idle";
             this.currentFrame = 0;
           } else if (this.action === "death"){ 
             this.currentFrame = this.durations.length - 1;
@@ -223,6 +331,7 @@ class Character {
       }
     }
   
+    //if (this.he)
     
 
   // Switches Character display based on animation state for spells atm
@@ -601,7 +710,7 @@ class Character {
 
   //movement helper
   updateMovement(){
-    if (this.casting === true || this.dead === true){
+    if (this.casting === true || this.dead === true || this.itemInUse === true || this.potionInUse === true){
       return;
     }
     if (keyIsDown(LEFT_ARROW) && (this.action == "motion" || this.action == "idle")){
@@ -623,6 +732,22 @@ class Character {
       this.action = "death";
       return;
     }
+
+    //heal
+    if (keyIsDown(54) && !this.potionInUse && this.potionCount > 0 /*&& this.health < this.maxHealth*/){
+      this.potionInUse = true;
+      this.currentHealFrame = 0;
+      this.lastHealFrameUpdate = millis();
+      //this.potionCount--;
+    }
+    //item
+    if (keyIsDown(55) && !this.itemInUse){
+      this.itemInUse = true;
+      this.currentItemFrame = 0;
+      this.lastItemFrameUpdate = millis();
+      this.itemSpawn = false;
+    }
+
     if (this.casting === true){
       return;
     }
@@ -656,12 +781,7 @@ class Character {
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
     }
-    if (keyIsDown(54)){
-      this.itemAction = "health";
-    }
-    if (keyIsDown(55)){
-      this.itemAction = "Item"
-    }
+    
   }
 
   getSpellHitbox() {
@@ -722,6 +842,43 @@ class Character {
     }
   }
 
+
+  updateItems(){
+    if (!this.itemInUse || this.dead){
+      return;
+    }
+    if (this.curItem === "stick" && !this.itemSpawn){
+      this.itemSpawn = true;
+      this.projectiles.push(new Projectile({
+        x:this.x + 10 * this.direction, y: this.y, 
+        direction: this.direction, 
+        speed: 15,
+        damage: .5,
+        radius:8,
+        img: this.items[3],
+        frameCount:8,
+        frameDuration:80
+      }))
+      console.log("Stick spawned:", this.projectiles[this.projectiles.length - 1]);
+    }
+    if (this.curItem === "frisbee" && !this.itemSpawn && !this.frisbeeActive){
+      this.itemSpawn = true;
+      this.frisbeeActive = true;
+
+      this.projectiles.push(new Projectile({
+        x:this.x + 10 * this.direction, y: this.y, 
+        direction: this.direction, 
+        speed: 15,
+        damage: .75,
+        radius:8,
+        img: this.items[4],
+        frameCount:1,
+        frameDuration:80,
+        type: "frisbee"
+      }))
+    }
+  }
+
   updateSpells() {
     // Spawn Fire Spell 1 projectile once during the release frame
     if (this.dead){
@@ -745,7 +902,7 @@ class Character {
           radius: 16,
           img: this.fireballImg,
           frameCount: 5,
-          frameDuration: 70
+          frameDuration: 70,
         })
       );
     }
@@ -753,7 +910,12 @@ class Character {
     // Update active projectiles
     const enemies = this.currentRoom?.enemies || [];
     for (const proj of this.projectiles) {
-      proj.update(enemies);
+      proj.update(enemies, this);
+    }
+    for (const proj of this.projectiles){
+      if (proj.type === "frisbee" && !proj.active){
+        this.frisbeeActive = false;
+      }
     }
     this.projectiles = this.projectiles.filter(proj => proj.active);
 

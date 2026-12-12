@@ -6,9 +6,13 @@ let character;
 let charImg;
 let fireImg;
 let iceImg;
+let item = 0;
 let death = [];
 let deathTime = 0;
 let deathTrans;
+let curItem;
+let allItems = ["mace","sword","shield","stick","frisbee"];
+let ingameImages = [];
 let transition;
 let grassImg;
 let mages = [];
@@ -58,13 +62,21 @@ function preload() {
     loadImage("src/assets/Grass/G3.png"),
     loadImage("src/assets/Grass/G4.png"),
     loadImage("src/assets/Grass/G5.png"),
-    
   ];
 
   death = [
     loadImage("src/assets/Fire/die.png"),
     loadImage("src/assets/Ice/die.png"),
     loadImage("src/assets/Grass/die.png")
+  ];
+
+  ingameImages = [
+    loadImage("src/assets/playerItems/maceUse.png"),
+    loadImage("src/assets/playerItems/swordUse.png"),
+    loadImage("src/assets/playerItems/shielded.png"),
+    loadImage("src/assets/playerItems/sitckUse.png"),
+    loadImage("src/assets/playerItems/frisbeeUse.png"),
+    loadImage("src/assets/playerItems/healy.png")
   ];
 
   enemyImages = {
@@ -106,8 +118,9 @@ function setup() {
   // Create the room background renderer
   room = new Room(roomImg, roomData);
 
+  curItem = allItems[item];
   // Create the player
-  character = new Character(fireImages, iceImages, grassImages, death);
+  character = new Character(fireImages, iceImages, grassImages, death, ingameImages , curItem);
 
   // Character class selection
   classSelection = new ClassSelection();
@@ -405,6 +418,15 @@ function keyPressed() {
   }
   if (key === "d" || key === "d") {
     damagePlayer(5);
+  }
+  if (key === "," || key === ".") {
+    if(item >= 4){
+      item = 0;
+    } else {
+      item++;
+    }
+    curItem = allItems[item];
+    character.curItem = curItem;
   }
 
   if (key === "k" || key === "K") {
