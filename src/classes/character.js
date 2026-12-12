@@ -99,14 +99,25 @@ class Character {
 
     //Shows the hitboxes of spells
     if (this.showHitbox) {
-      const spellBox = this.getSpellHitbox();
-      const isSpawnedSpell = (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) || (this.element === "ice" && this.action === "Spell1");
 
-      if (isSpawnedSpell) {
+      if (this.isIceShieldActive()) {
+        const hitbox = this.getHitbox();
+        push();
+        noFill();
+        stroke(100, 220, 255);
+        strokeWeight(3);
+        rectMode(CORNERS);
+        rect(hitbox.left - 6, hitbox.top - 6, hitbox.right + 6, hitbox.bottom + 6);
+        pop();
         return;
       }
 
-      if (spellBox && !isSpawnedSpell) {
+      const spellBox = this.getSpellHitbox();
+      const isNonMeleeSpell =
+        (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) ||
+        (this.element === "ice" && (this.action === "Spell1" || this.action === "Spell2"));
+
+      if (spellBox && !isNonMeleeSpell) {
         push();
         noFill();
         stroke(255, 200, 0);
@@ -403,8 +414,14 @@ class Character {
   }
 
   // Apply one point of damage. Returns true when this hit causes death.
-  takeDamage(amount = 1) {
+  takeDamage(amount = 1, source = "contact") {
     if (!Number.isFinite(amount) || amount <= 0) return false;
+
+    // Ice shield can block damage
+    if (source === "projectile" && this.isIceShieldActive()) {
+      return false;
+    }
+
     if (millis() - this.lastDamageAt < 700) return false;
     this.lastDamageAt = millis();
     this.health = Math.max(0, this.health - amount);
@@ -650,6 +667,13 @@ class Character {
   }
 
   getSpellHitbox() {
+
+    const isNonMeleeSpell = (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) || (this.element === "ice" && (this.action === "Spell1" || this.action === "Spell2"));
+
+    if (isNonMeleeSpell) {
+      return;
+    }
+
     if (!this.casting || !this.action.startsWith("Spell")) return null;
 
     const spellData = {
@@ -853,5 +877,15 @@ class Character {
         this.hitEnemiesThisCast.add(enemy);
       }
     }
+  }
+
+  isIceShieldActive() {
+    return (
+      this.casting &&
+      this.element === "ice" &&
+      this.action === "Spell2" &&
+      this.currentFrame >= 2 &&
+      this.currentFrame <= 13
+    );
   }
 }

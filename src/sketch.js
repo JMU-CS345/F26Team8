@@ -329,7 +329,7 @@ function restartRun() {
 }
 
 // Enemies can call this when they hit the player.
-function damagePlayer(amount = 1) {
+function damagePlayer(amount = 1, source = "contact") {
   if (character.takeDamage(amount)) restartRun();
 }
 

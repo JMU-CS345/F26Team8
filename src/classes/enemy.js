@@ -310,11 +310,14 @@ class MageProjectile {
     }
 
     const box = player.getHitbox();
-    const nearestX = constrain(this.x, box.left, box.right);
-    const nearestY = constrain(this.y, box.top, box.bottom);
+    const shieldPadding = player.isIceShieldActive() ? 6 : 0;
+    const nearestX = constrain(this.x, box.left - shieldPadding, box.right + shieldPadding);
+    const nearestY = constrain(this.y, box.top - shieldPadding, box.bottom + shieldPadding);
     if (Math.hypot(this.x - nearestX, this.y - nearestY) <= this.radius) {
       this.destroyed = true;
-      damagePlayer(1);
+      if (!player.isIceShieldActive()) {
+        damagePlayer(1, "projectile");
+      }
     }
   }
 
