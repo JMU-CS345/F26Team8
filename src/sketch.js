@@ -1,95 +1,136 @@
-
 let dungeon;
 let room;
 let roomImg;
 let character;
 let charImg;
-let fireImg = [];
+let fireImg;
 let iceImg;
+let death = [];
+let deathTime = 0;
+let deathTrans;
+let transition;
 let grassImg;
 let mages = [];
 let fireSpells = [];
 let classSelection;
 let isSelectingClass = true;
 let roomData;
+let introMusic;
 let titleScreen;
 let gameState = "title";
-let enemyImages;
+
+// Previously undeclared globals (used by gold.js and the HUD).
+// NOTE: `element` is already declared in character.js, so it is NOT redeclared here.
 let gold = 0;
 let experience = 0;
 let playerLevel = 1;
+let fireImages;
+let iceImages;
+let grassImages;
+let enemyImages;
+
+// Overworld / shop
+let overworld;
+let overworldImgs;
+let shopTransImg;
+let shopTransition;
+let pendingState = null; // scene to switch to when the shop transition hits its midpoint
+
+// p5 never finishes preload() if an image fails to load without a failure callback,
+// which leaves a blank page. These wrappers log the missing file and keep going.
+function loadImg(path) {
+  return loadImage(path, () => {}, () => console.warn("MISSING ASSET: " + path));
+}
 
 function preload() {
-  roomImg = loadImage("src/assets/Room2.png")
-  charImg = loadImage("src/assets/character.png");
-  roomData = loadJSON("src/rooms.json");
+  roomImg = loadImg("src/assets/Room2.png");
+  charImg = loadImg("src/assets/character.png");
+  roomData = loadJSON("src/rooms.json", () => {}, () => console.warn("MISSING FILE: src/rooms.json"));
 
-  //they do nothing but break when deleted so...
-  fireImg = loadImage("src/assets/Fire/Fire.png");
-  iceImg = loadImage("src/assets/Ice/Ice.png");
-  grassImg = loadImage("src/assets/Grass/Grass.png");
+  fireImg = loadImg("src/assets/Fire/Fire.png");
+  iceImg = loadImg("src/assets/Ice/Ice.png");
+  grassImg = loadImg("src/assets/Grass/Grass.png");
 
   fireImages = [
-    loadImage("src/assets/Fire/Mage2.png"),
-    loadImage("src/assets/Fire/F1.png"),
-    loadImage("src/assets/Fire/F2.png"),
-    loadImage("src/assets/Fire/F3.png"),
-    loadImage("src/assets/Fire/F4.png"),
-    loadImage("src/assets/Fire/F5.png"),
-    loadImage("src/assets/Fire/Fire 1_1.png"),
+    loadImg("src/assets/Fire/Mage2.png"),
+    loadImg("src/assets/Fire/F1.png"),
+    loadImg("src/assets/Fire/F2.png"),
+    loadImg("src/assets/Fire/F3.png"),
+    loadImg("src/assets/Fire/F4.png"),
+    loadImg("src/assets/Fire/F5.png"),
+    loadImg("src/assets/Fire/Fire 1_1.png"),
   ];
   iceImages = [
-    loadImage("src/assets/Ice/Mage1.png"),
-    loadImage("src/assets/Ice/I1.png"),
-    loadImage("src/assets/Ice/I2.png"),
-    loadImage("src/assets/Ice/I3.png"),
-    loadImage("src/assets/Ice/I4.png"),
-    loadImage("src/assets/Ice/I5.png"),
+    loadImg("src/assets/Ice/Mage1.png"),
+    loadImg("src/assets/Ice/I1.png"),
+    loadImg("src/assets/Ice/I2.png"),
+    loadImg("src/assets/Ice/I3.png"),
+    loadImg("src/assets/Ice/I4.png"),
+    loadImg("src/assets/Ice/I5.png"),
   ];
   grassImages = [
-    loadImage("src/assets/Grass/Mage3.png"),
-    loadImage("src/assets/Grass/G1.png"),
-    loadImage("src/assets/Grass/G2.png"),
-    loadImage("src/assets/Grass/G3.png"),
-    loadImage("src/assets/Grass/G4.png"),
-    loadImage("src/assets/Grass/G5.png"),
+    loadImg("src/assets/Grass/Mage3.png"),
+    loadImg("src/assets/Grass/G1.png"),
+    loadImg("src/assets/Grass/G2.png"),
+    loadImg("src/assets/Grass/G3.png"),
+    loadImg("src/assets/Grass/G4.png"),
+    loadImg("src/assets/Grass/G5.png"),
+  ];
+
+  death = [
+    loadImg("src/assets/Fire/die.png"),
+    loadImg("src/assets/Ice/die.png"),
+    loadImg("src/assets/Grass/die.png")
   ];
 
   enemyImages = {
-    bat: loadImage("src/assets/Enemies/Bat.png"),
-    frog: loadImage("src/assets/Enemies/Frogob.png"),
-    snake: loadImage("src/assets/Enemies/Snake.png"),
-    tackRat: loadImage("src/assets/Enemies/TackRat.png"),
-    tackRatAttack: loadImage("src/assets/Enemies/TackRat_attack.png"),
-    mageRat: loadImage("src/assets/Enemies/MageRat.png")
+    bat: loadImg("src/assets/Enemies/Bat.png"),
+    frog: loadImg("src/assets/Enemies/Frogob.png"),
+    snake: loadImg("src/assets/Enemies/Snake.png"),
+    tackRat: loadImg("src/assets/Enemies/TackRat.png"),
+    tackRatAttack: loadImg("src/assets/Enemies/TackRat_attack.png"),
+    mageRat: loadImg("src/assets/Enemies/MageRat.png"),
+    frogSlime: loadImg("src/assets/Enemies/slimeball.png"),
+    mageOrb: loadImg("src/assets/Enemies/RatOrb.png"),
   };
-  
+
+  deathTrans = loadImg("src/assets/deathTrans.png");
+
+  // Overworld (shop) assets - rename paths to match your files.
+  shopTransImg = loadImg("src/assets/shopTrans.png");
+  overworldImgs = {
+    bg: loadImg("src/assets/Overworld/Overworld.png"),
+    shopkeeper: loadImg("src/assets/Overworld/Shopkeeper.png"),
+    sign: loadImg("src/assets/Overworld/Sign.png"),
+    sold: loadImg("src/assets/Overworld/Sold.png"),
+    mace: loadImg("src/assets/Overworld/Mace.png"),
+    sword: loadImg("src/assets/Overworld/Sword.png"),
+    shield: loadImg("src/assets/Overworld/Shield.png"),
+    stick: loadImg("src/assets/Overworld/Stick.png"),
+    frisbee: loadImg("src/assets/Overworld/Frisbee.png"),
+    healthPotion: loadImg("src/assets/Overworld/HealthPotion.png"),
+    expPotion: loadImg("src/assets/Overworld/ExpPotion.png")
+  };
 }
-console.log(typeof TitleScreen);
 
 function setup() {
-  createCanvas(960, 640); //width, height
-
-
-
-  console.log("Before title");
+  pixelDensity(2); // must come before createCanvas / noSmooth
+  createCanvas(960, 640); // width, height
   titleScreen = new TitleScreen();
-  console.log("After title", titleScreen);
-
-
 
   // Generate the dungeon
-
-
-
   dungeon = new Dungeon();
   dungeon.generateDungeon();
+
+  transition = new TempTrans(deathTrans);
+  shopTransition = new TempTrans(shopTransImg);
+  overworld = new Overworld(overworldImgs);
 
   // Create the room background renderer
   room = new Room(roomImg, roomData);
 
   // Create the player
-  character = new Character(fireImages, iceImages, grassImages);
+  character = new Character(fireImages, iceImages, grassImages, death);
 
   // Character class selection
   classSelection = new ClassSelection();
@@ -103,45 +144,109 @@ function setup() {
   introMusic.loop = true;
 
   noSmooth(); // keep this last please
-  pixelDensity(2);
-  
 }
 
 function draw() {
-  if (gameState == "title"){
-    //background(255);
+  if (gameState === "title") {
     titleScreen.drawTitleScreen();
-    return;
+  } else if (gameState === "shop") {
+    drawShop();
+  } else {
+    drawGame();
   }
+
+  // Transitions go last so they are drawn on top of everything.
+  updateDeathTransition();
+  updateShopTransition();
+}
+
+function drawShop() {
+  background(35);
+  const frozen = shopTransition.transition !== "";
+  if (!frozen) overworld.update();
+  overworld.display();
+  drawGoldCounter();
+}
+
+function drawGame() {
   background(35);
 
-  cursor("src/assets/Cursor.png");
-  //room.loadRoom();
-  room.loadRoom(character.currentRoom, hasLivingEnemies(character.currentRoom));
+  // Doors stay locked while the current room still has living enemies.
+  const exitsLocked = hasLivingEnemies(character.currentRoom);
+  room.loadRoom(character.currentRoom, exitsLocked);
 
-  
-  if (!isSelectingClass){
-    character.movement(dungeon);
-    character.update();
-    updateCurrentRoomEnemies();
-    updateCurrentRoomGold();
-    displayCurrentRoomGold();
-    displayCurrentRoomEnemies();
-    character.display();
-    drawHealth();
-    drawGoldCounter();
-    drawExperienceBar();
-  }
-  
-  if (isSelectingClass || !classSelection.finished) {
-    classSelection.remove = !isSelectingClass;
+  if (isSelectingClass) {
     classSelection.draw();
+    return;
   }
-  // Draw temporary doorway indicators
-  room.drawDoors(character.currentRoom, hasLivingEnemies(character.currentRoom));
 
+  // ---- Update (paused while the shop transition plays) ----
+  const frozen = shopTransition.transition !== "";
+  if (!frozen) {
+    if (!character.dead) {
+      updateCurrentRoomEnemies();
+    }
+    character.movement(dungeon); // movement + room transitions (also draws debug text)
+    character.update();          // animation, input, spells, projectiles
+    updateCurrentRoomGold();
+  }
 
-  
+  // ---- Display ----
+  displayCurrentRoomGold();
+  displayCurrentRoomEnemies();
+  character.display();
+
+  drawHealth();
+  drawGoldCounter();
+  drawExperienceBar();
+}
+
+// Start a scene change covered by the shop transition (ignored if one is already playing).
+function changeState(next) {
+  if (shopTransition.transition !== "") return;
+  pendingState = next;
+  shopTransition.start("shop");
+}
+
+function updateShopTransition() {
+  if (shopTransition.transition === "") return;
+
+  imageMode(CORNER);
+  shopTransition.update();
+
+  // Midpoint: the screen is covered, so swap scenes now.
+  if (shopTransition.restarted && pendingState) {
+    if (pendingState === "shop") {
+      isSelectingClass = false; // class was picked before heading to the shop
+      overworld.enter();        // restock shelves
+    }
+    gameState = pendingState;
+    pendingState = null;
+  }
+  if (shopTransition.finished) {
+    shopTransition.reset();
+  }
+}
+
+function updateDeathTransition() {
+  // Wait for the death animation, then start the screen transition.
+  if (character.dead && transition.transition === "" &&
+      millis() - deathTime >= transition.deathdelay) {
+    transition.start("death");
+  }
+
+  if (transition.transition !== "") {
+    imageMode(CORNER);
+    transition.update();
+
+    // Midway through the transition the screen is covered, so restart the run.
+    if (transition.restarted && character.dead) {
+      restartRun();
+    }
+    if (transition.finished) {
+      transition.reset();
+    }
+  }
 }
 
 // Give every generated room one randomly selected enemy, placed on its open floor.
@@ -224,6 +329,7 @@ function displayCurrentRoomGold() {
 }
 
 function hasLivingEnemies(roomGen) {
+  if (!roomGen) return false;
   return (roomGen.enemies || []).some(enemy => enemy.health > 0);
 }
 
@@ -321,6 +427,7 @@ function restartRun() {
   dungeon.generateDungeon();
   character.reset(dungeon.rooms[0]);
   gold = 0;
+  deathTime = 0;
   experience = 0;
   playerLevel = 1;
   spawnEnemies();
@@ -328,27 +435,23 @@ function restartRun() {
 
 // Enemies can call this when they hit the player.
 function damagePlayer(amount = 1) {
-  if (character.takeDamage(amount)) restartRun();
-}
+  if (character.dead) return;
+  if (character.takeDamage(amount)) {
+    deathTime = millis();
 
+    for (const roomGen of dungeon.rooms) {
+      roomGen.enemies = [];
+    }
+  }
+}
 
 function keyPressed() {
   if (gameState === "title") {
-  if (titleScreen.handleKey(key)) startGame();
-  return;
-}
-  // Press R to regenerate the dungeon
-  if (key === "i" || key === "I") {
-    character.showHitbox = !character.showHitbox;
+    if (titleScreen.handleKey(key)) startGame();
+    return;
   }
 
-  if (key === "r" || key === "R") {
-    restartRun();
-  }
-
-  if (key === "k" || key === "K") {
-    damageAllEnemiesInCurrentRoom();
-  }
+  // Toggle music (works in the shop too)
   if (key === "p" || key === "P") {
     if (introMusic.paused) {
       introMusic.play().catch((err) => console.error("Audio failed:", err));
@@ -357,34 +460,63 @@ function keyPressed() {
     }
   }
 
+  // The shop is mouse-only; ignore the game/debug keys there.
+  if (gameState === "shop") return;
+
+  // Press I to toggle hitboxes
+  if (key === "i" || key === "I") {
+    character.showHitbox = !character.showHitbox;
+  }
+
+  // Press R to restart the run
+  if (key === "r" || key === "R") {
+    transition.reset();
+    restartRun();
+  }
+
+  // Debug: D damages the player
+  if (key === "d" || key === "D") {
+    damagePlayer(5);
+  }
+
+  // Debug: K damages every enemy in the room
+  if (key === "k" || key === "K") {
+    damageAllEnemiesInCurrentRoom();
+  }
+
   // Class selection buttons (Q, E, F)
-  if (isSelectingClass) {
-    if (key === "q" || key === "Q") {
-      element = "fire";
+  // After picking, transition to the shop (isSelectingClass is cleared at the midpoint).
+  if (isSelectingClass && shopTransition.transition === "") {
+    let picked = null;
+    if (key === "q" || key === "Q") picked = "fire";
+    if (key === "e" || key === "E") picked = "ice";
+    if (key === "f" || key === "F") picked = "grass";
+    if (picked) {
+      element = picked;
       character.setClassStats();
-      isSelectingClass = false;
-    }
-    if (key === "e" || key === "E") {
-      element = "ice";
-      character.setClassStats();
-      isSelectingClass = false;
-    }
-    if (key === "f" || key === "F") {
-      element = "grass";
-      character.setClassStats();
-      isSelectingClass = false;
+      changeState("shop");
     }
   }
+}
+
+// Character.keyReleased() is marked "DO NOT DELETE", so forward p5's event to it.
+function keyReleased() {
+  if (character && !isSelectingClass) character.keyReleased();
 }
 
 function mousePressed() {
   if (gameState === "title" && titleScreen.handleClick()) {
     startGame();
+    return;
+  }
+  // Clicking the sign in the shop heads to the dungeon (class selection is already done).
+  if (gameState === "shop" && shopTransition.transition === "") {
+    if (overworld.handleClick() === "exit") changeState("game");
   }
 }
 
 function startGame() {
   gameState = "game";
+  cursor("src/assets/Cursor.png");
   introMusic.play().catch((err) => console.error("Audio failed:", err));
 }
-
