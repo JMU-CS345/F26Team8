@@ -30,6 +30,8 @@ class Enemy {
     this.hitbox = { width: size * 0.55, height: size * 0.5 };
     this.showHitbox = false;
     this.frozenUntil = 0;
+    this.slowedUntil = 0;
+    this.slowMultiplier = 1;
   }
 
   setPosition(x, y) {
@@ -86,8 +88,9 @@ class Enemy {
   // Ground enemies stay inside the room walls. Rooms currently have no
   // interior obstacles; this also gives future obstacle collision a clear hook.
   move(dx, dy, speed) {
-    this.x = constrain(this.x + dx * speed, 66, width - 66);
-    this.y = constrain(this.y + dy * speed, 66, height - 66);
+    const activeSpeed = this.isSlowed() ? speed * this.slowMultiplier : speed;
+    this.x = constrain(this.x + dx * activeSpeed, 66, width - 66);
+    this.y = constrain(this.y + dy * activeSpeed, 66, height - 66);
   }
 
   updateIdleMovement() {}
@@ -109,11 +112,13 @@ class Enemy {
     scale(this.direction, 1);
     if (this.isFrozen()) {
       tint(130, 215, 255);
+    } else if (this.isSlowed()) {
+      tint(180, 230, 255);
     }
     image(animation.image, 0, 0, this.size, this.size,
       animation.frame * animation.frameWidth, 0, animation.frameWidth, animation.frameHeight);
     noTint();
-    
+
     if (this.showHitbox) {
       noFill();
       stroke(255, 40, 40);
@@ -157,6 +162,28 @@ class Enemy {
 
   isFrozen() {
     return millis() < this.frozenUntil;
+  }
+
+  applySlow(durationMs = 3000, multiplier = 0.45) {
+    this.slowedUntil = Math.max(this.slowedUntil, millis() + durationMs);
+    this.slowMultiplier = multiplier;
+  }
+
+  isSlowed() {
+    return millis() < this.slowedUntil;
+  }
+
+  applyKnockback(sourceX, sourceY, force = 65) {
+    const dx = this.x - sourceX;
+    const dy = this.y - sourceY;
+    const dist = Math.hypot(dx, dy);
+
+    const dirX = dist > 0 ? dx / dist : 1;
+    const dirY = dist > 0 ? dy / dist : 0;
+
+    const margin = this.type === "bat" ? 36 : 66;
+    this.x = constrain(this.x + dirX * force, margin, width - margin);
+    this.y = constrain(this.y + dirY * force, margin, height - margin);
   }
 }
 

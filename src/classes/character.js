@@ -862,6 +862,7 @@ class Character {
     if (!spellHitbox || !this.currentRoom) return;
 
     const isIceFreezeSpell = this.element === "ice" && this.action === "Spell4";
+    const isIceKnockbackSlowSpell = this.element === "ice" && this.action === "Spell5";
     const damage = this.getSpellDamage();
     for (const enemy of enemies) {
       if (this.hitEnemiesThisCast.has(enemy)) continue;
@@ -878,6 +879,10 @@ class Character {
           enemy.freeze(2500); // ice spell 4 freezes for 2.5 seconds instead of damaging enemies
         } else {
           enemy.takeDamage(damage);
+          if (isIceKnockbackSlowSpell) {
+            enemy.applyKnockback(this.x, this.y, 70);
+            enemy.applySlow(3000, 0.45); // ice spell 5 slows enemies to a 45% movement speed for 3 seconds
+          }
         }
         this.hitEnemiesThisCast.add(enemy);
       }
