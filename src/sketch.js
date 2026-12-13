@@ -55,6 +55,7 @@ function preload() {
     loadImage("src/assets/Grass/G3.png"),
     loadImage("src/assets/Grass/G4.png"),
     loadImage("src/assets/Grass/G5.png"),
+    loadImage("src/assets/Grass/Flowe.png"),
   ];
 
   enemyImages = {

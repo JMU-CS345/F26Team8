@@ -61,12 +61,15 @@ class Character {
     this.projectiles = [];
     this.spellSpawnedThisCast = false;
 
-    // Fire spell 5 stuff
+    // Fire spell 5 pillars
     this.pillars = [];
     this.pendingPillars = [];
 
-    // Fire spell 1 ice beam
+    // Ice spell 1 ice beam
     this.beams = [];
+
+    // Grass spell 3 flower
+    this.flowers = [];
   }
   // Updates current animation and direction of character
   update(){
@@ -97,6 +100,10 @@ class Character {
       beam.display(this.showHitbox);
     }
 
+    for (const flower of this.flowers) {
+      flower.display(this.showHitbox);
+    }
+
     //Shows the hitboxes of spells
     if (this.showHitbox) {
 
@@ -114,8 +121,9 @@ class Character {
 
       const spellBox = this.getSpellHitbox();
       const isNonMeleeSpell =
-        (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) ||
-        (this.element === "ice" && (this.action === "Spell1" || this.action === "Spell2"));
+      (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) ||
+      (this.element === "ice" && (this.action === "Spell1" || this.action === "Spell2")) ||
+      (this.element === "grass" && this.action === "Spell3");
 
       if (spellBox && !isNonMeleeSpell) {
         push();
@@ -376,6 +384,7 @@ class Character {
         this.spell3 = this.grassImages[3];
         this.spell4 = this.grassImages[4];
         this.spell5 = this.grassImages[5];
+        this.grassFlowerImg = this.grassImages[6];
         break;
     }
   }
@@ -411,6 +420,7 @@ class Character {
     this.pillars = [];
     this.pendingPillars = [];
     this.beams = [];
+    this.flowers = [];
   }
 
   // Apply one point of damage. Returns true when this hit causes death.
@@ -469,6 +479,8 @@ class Character {
     this.pendingPillars = [];
 
     this.beams = [];
+
+    this.flowers = [];
 
     // Place the player just inside the opposite doorway
     switch (direction) {
@@ -668,7 +680,10 @@ class Character {
 
   getSpellHitbox() {
 
-    const isNonMeleeSpell = (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) || (this.element === "ice" && (this.action === "Spell1" || this.action === "Spell2"));
+    const isNonMeleeSpell =
+      (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) ||
+      (this.element === "ice" && (this.action === "Spell1" || this.action === "Spell2")) ||
+      (this.element === "grass" && this.action === "Spell3");
 
     if (isNonMeleeSpell) {
       return;
@@ -830,8 +845,39 @@ class Character {
         })
       );
     }
+
+    // Spawn Grass Spell 3 healing flower once during the cast
+    if (
+      this.casting &&
+      this.element === "grass" &&
+      this.action === "Spell3" &&
+      this.currentFrame === 8 &&
+      !this.spellSpawnedThisCast
+    ) {
+      this.spellSpawnedThisCast = true;
+      const flowerX = constrain(this.x + 125 * this.direction, 75, width - 75);
+      const flowerY = constrain(this.y + 15, 75, height - 75);
+
+      this.flowers.push(
+        new HealingFlower({
+          x: flowerX,
+          y: flowerY,
+          img: this.grassFlowerImg,
+          healAmount: 1,
+          radius: 24,
+          frameCount: 11,
+          frameDuration: 100
+        })
+      );
+    }
     
     const enemies = this.currentRoom?.enemies || [];
+
+    // Update active healing flowers
+    for (const flower of this.flowers) {
+      flower.update(enemies, this);
+    }
+    this.flowers = this.flowers.filter(flower => flower.active);
 
     // Update active beams
     for (const beam of this.beams) {
@@ -852,9 +898,12 @@ class Character {
     this.pillars = this.pillars.filter(pillar => pillar.active);
 
     // Skip stationary melee hitbox for projectile and pillar spells
-    const isSpawnedSpell = (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) || (this.element === "ice" && this.action === "Spell1");
+    const isNonMeleeSpell =
+      (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) ||
+      (this.element === "ice" && (this.action === "Spell1" || this.action === "Spell2")) ||
+      (this.element === "grass" && this.action === "Spell3");
 
-    if (isSpawnedSpell) {
+    if (isNonMeleeSpell) {
       return;
     }
 

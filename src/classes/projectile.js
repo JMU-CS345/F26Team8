@@ -305,3 +305,119 @@ class IceBeam {
     }
   }
 }
+
+class HealingFlower {
+  constructor({ x, y, img, healAmount = 1, radius = 24, frameCount = 11, frameDuration = 100, maxLifetime = 10000 }) {
+    this.x = x;
+    this.y = y;
+    this.img = img;
+    this.healAmount = healAmount;
+    this.radius = radius;
+    this.frameCount = frameCount;
+    this.frameDuration = frameDuration;
+
+    this.createdAt = millis();
+    this.maxLifetime = maxLifetime;
+
+    this.state = "loop"; // "loop" (frames 0-5) -> "dying" (frames 6-10)
+    this.currentFrame = 0;
+    this.lastFrameAt = millis();
+    this.active = true;
+  }
+
+  triggerDeath() {
+    if (this.state === "dying") return;
+    this.state = "dying";
+    this.currentFrame = 6; 
+    this.lastFrameAt = millis();
+  }
+
+  update(enemies, player) {
+    if (!this.active) return;
+
+    // Advance animation frames based on state
+    if (millis() - this.lastFrameAt >= this.frameDuration) {
+      this.lastFrameAt = millis();
+
+      if (this.state === "loop") {
+        // Loop frames 1-6 (indices 0-5)
+        this.currentFrame = (this.currentFrame + 1) % 6;
+      } else if (this.state === "dying") {
+        // Play frames 7-11 (indices 6-10) once, then remove
+        this.currentFrame++;
+        if (this.currentFrame >= this.frameCount) {
+          this.active = false;
+          return;
+        }
+      }
+    }
+
+    if (this.state === "dying") return;
+
+    // Expire automatically if un-triggered after maxLifetime
+    if (millis() - this.createdAt >= this.maxLifetime) {
+      this.triggerDeath();
+      return;
+    }
+
+    // Check if any living enemy walks over the flower
+    const box = this.getHitbox();
+    for (const enemy of enemies) {
+      if (enemy.health <= 0) continue;
+
+      const enemyBox = enemy.getHitbox();
+      const overlaps =
+        box.left < enemyBox.right &&
+        box.right > enemyBox.left &&
+        box.top < enemyBox.bottom &&
+        box.bottom > enemyBox.top;
+
+      if (overlaps) {
+        if (player && typeof player.heal === "function") {
+          player.heal(this.healAmount);
+        }
+        this.triggerDeath();
+        break;
+      }
+    }
+  }
+
+  getHitbox() {
+    return {
+      left: this.x - this.radius,
+      right: this.x + this.radius,
+      top: this.y - this.radius,
+      bottom: this.y + this.radius
+    };
+  }
+
+  display(showHitbox = false) {
+    if (!this.active || !this.img) return;
+
+    const frameW = this.img.width / this.frameCount;
+    const frameH = this.img.height;
+    const drawScale = 1.5;
+
+    push();
+    imageMode(CENTER);
+    image(
+      this.img,
+      this.x, this.y,
+      frameW * drawScale, frameH * drawScale,
+      this.currentFrame * frameW, 0,
+      frameW, frameH
+    );
+    pop();
+
+    if (showHitbox) {
+      const box = this.getHitbox();
+      push();
+      noFill();
+      stroke(100, 255, 140);
+      strokeWeight(2);
+      rectMode(CORNERS);
+      rect(box.left, box.top, box.right, box.bottom);
+      pop();
+    }
+  }
+}
