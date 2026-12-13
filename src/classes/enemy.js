@@ -29,6 +29,7 @@ class Enemy {
     this.lastContactDamageAt = -Infinity;
     this.hitbox = { width: size * 0.55, height: size * 0.5 };
     this.showHitbox = false;
+    this.frozenUntil = 0;
   }
 
   setPosition(x, y) {
@@ -37,6 +38,7 @@ class Enemy {
   }
 
   update(player) {
+    if (this.isFrozen()) return;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const distance = Math.hypot(dx, dy);
@@ -105,9 +107,13 @@ class Enemy {
     imageMode(CENTER);
     translate(this.x, this.y);
     scale(this.direction, 1);
+    if (this.isFrozen()) {
+      tint(130, 215, 255);
+    }
     image(animation.image, 0, 0, this.size, this.size,
       animation.frame * animation.frameWidth, 0, animation.frameWidth, animation.frameHeight);
-
+    noTint();
+    
     if (this.showHitbox) {
       noFill();
       stroke(255, 40, 40);
@@ -143,6 +149,14 @@ class Enemy {
     if (!Number.isFinite(amount) || amount <= 0) return false;
     this.health = Math.max(0, this.health - amount);
     return this.health === 0;
+  }
+
+  freeze(durationMs = 2500) {
+    this.frozenUntil = Math.max(this.frozenUntil, millis() + durationMs);
+  }
+
+  isFrozen() {
+    return millis() < this.frozenUntil;
   }
 }
 
@@ -227,6 +241,7 @@ class TackRat extends Enemy {
   }
 
   update(player) {
+    if (this.isFrozen()) return;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const distance = Math.hypot(dx, dy);
@@ -355,6 +370,9 @@ class MageRat extends Enemy {
   }
 
   update(player) {
+    for (const projectile of this.projectiles) projectile.update(player);
+    this.projectiles = this.projectiles.filter(projectile => !projectile.destroyed);
+    if (this.isFrozen()) return;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const distance = Math.hypot(dx, dy);

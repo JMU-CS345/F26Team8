@@ -861,6 +861,7 @@ class Character {
     const spellHitbox = this.getSpellHitbox();
     if (!spellHitbox || !this.currentRoom) return;
 
+    const isIceFreezeSpell = this.element === "ice" && this.action === "Spell4";
     const damage = this.getSpellDamage();
     for (const enemy of enemies) {
       if (this.hitEnemiesThisCast.has(enemy)) continue;
@@ -873,7 +874,11 @@ class Character {
         spellHitbox.bottom > enemyBox.top;
 
       if (overlaps) {
-        enemy.takeDamage(damage);
+        if (isIceFreezeSpell) {
+          enemy.freeze(2500); // ice spell 4 freezes for 2.5 seconds instead of damaging enemies
+        } else {
+          enemy.takeDamage(damage);
+        }
         this.hitEnemiesThisCast.add(enemy);
       }
     }
