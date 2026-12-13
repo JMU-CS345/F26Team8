@@ -863,6 +863,7 @@ class Character {
 
     const isIceFreezeSpell = this.element === "ice" && this.action === "Spell4";
     const isIceKnockbackSlowSpell = this.element === "ice" && this.action === "Spell5";
+    const isGrassLifestealSpell = this.element === "grass" && this.action === "Spell2";
     const damage = this.getSpellDamage();
     for (const enemy of enemies) {
       if (this.hitEnemiesThisCast.has(enemy)) continue;
@@ -883,6 +884,9 @@ class Character {
             enemy.applyKnockback(this.x, this.y, 70);
             enemy.applySlow(3000, 0.45); // ice spell 5 slows enemies to a 45% movement speed for 3 seconds
           }
+          if (isGrassLifestealSpell) {
+            this.heal(1); // Grass spell 2 restores 1 heart per enemy hit (capped at maxHealth)
+          }
         }
         this.hitEnemiesThisCast.add(enemy);
       }
@@ -897,5 +901,10 @@ class Character {
       this.currentFrame >= 2 &&
       this.currentFrame <= 13
     );
+  }
+
+  heal(amount = 1) {
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    this.health = Math.min(this.maxHealth, this.health + amount);
   }
 }
