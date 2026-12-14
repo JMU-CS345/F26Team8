@@ -56,7 +56,7 @@ class Character {
     this.health = PLAYER_MAX_HEALTH;
     this.lastDamageAt = -Infinity;
 
-    this.hitEnemiesThisCast = new Set();
+    this.hitEnemiesThisCast = new Map();
 
     this.projectiles = [];
     this.spellSpawnedThisCast = false;
@@ -941,9 +941,13 @@ class Character {
     const isIceKnockbackSlowSpell = this.element === "ice" && this.action === "Spell5";
     const isGrassLifestealSpell = this.element === "grass" && this.action === "Spell2";
     const isGrassKnockbackSpell = this.element === "grass" && this.action === "Spell4";
+    const isFireTickSpell = this.element === "fire" && this.action === "Spell3";
+
     const damage = this.getSpellDamage();
+    const now = millis();
+
     for (const enemy of enemies) {
-      if (this.hitEnemiesThisCast.has(enemy)) continue;
+      if (enemy.health <= 0) continue;
 
       const enemyBox = enemy.getHitbox();
       const overlaps =
@@ -952,25 +956,40 @@ class Character {
         spellHitbox.top < enemyBox.bottom &&
         spellHitbox.bottom > enemyBox.top;
 
-      if (overlaps) {
-        if (isIceFreezeSpell) {
-          enemy.freeze(2500); // ice spell 4 freezes for 2.5 seconds instead of damaging enemies
-        } else {
-          if (isGrassKnockbackSpell) {
-            enemy.applyKnockback(this.x, this.y, 175); 
-          } else {
-            enemy.takeDamage(damage);
-            if (isIceKnockbackSlowSpell) {
-              enemy.applyKnockback(this.x, this.y, 70);
-              enemy.applySlow(3000, 0.45); // ice spell 5 slows enemies to a 45% movement speed for 3 seconds
-            }
-            if (isGrassLifestealSpell) {
-              this.heal(1); // Grass spell 2 restores 1 heart per enemy hit (capped at maxHealth)
-            }
-          }
+      
+      if (!overlaps) {
+        if (isFireTickSpell) {
+          this.hitEnemiesThisCast.delete(enemy);
         }
-        this.hitEnemiesThisCast.add(enemy);
+        continue;
       }
+
+      if (isFireTickSpell) {
+        const nextTickAt = this.hitEnemiesThisCast.get(enemy) ?? 0;
+        if (now >= nextTickAt) {
+          enemy.takeDamage(0.35); 
+          this.hitEnemiesThisCast.set(enemy, now + 200); 
+        }
+        continue;
+      }
+
+      if (this.hitEnemiesThisCast.has(enemy)) continue;
+
+      if (isIceFreezeSpell) {
+        enemy.freeze(2500);
+      } else if (isGrassKnockbackSpell) {
+        enemy.applyKnockback(this.x, this.y, 175);
+      } else {
+        enemy.takeDamage(damage);
+        if (isIceKnockbackSlowSpell) {
+          enemy.applyKnockback(this.x, this.y, 70);
+          enemy.applySlow(3000, 0.45);
+        }
+        if (isGrassLifestealSpell) {
+          this.heal(1);
+        }
+      }
+      this.hitEnemiesThisCast.add(enemy);
     }
   }
 
