@@ -77,6 +77,10 @@ class Enemy {
     const animation = this.animations[this.action];
     const durations = this.durations[this.action];
 
+    // Custom enemies may not define every action in the shared animation
+    // table. Keep a missing animation from stopping the whole draw loop.
+    if (!animation?.length || !durations?.length) return;
+
 
     if (this.action != this.prevAction){
         this.currentFrame = 0;
@@ -639,7 +643,7 @@ class MageProjectile {
     }
   }
   display() {
-    if (this.destroyed) return;
+    if (this.destroyed || !this.image) return;
     push();
     imageMode(CENTER);
     image(this.image, this.x, this.y, 26, 26, this.frame * 26, 0, 26, 26);
@@ -695,7 +699,7 @@ class SlimeProjectile {
   }
 
   display() {
-    if (this.destroyed) return;
+    if (this.destroyed || !this.image) return;
 
     push();
     imageMode(CENTER);
@@ -826,6 +830,8 @@ class LightningRatBoss extends Enemy {
   constructor(image) {
     super({ type: "lightning-rat", image, frameWidth: 64, frameHeight: 64,
       frameCount: 12, size: 112, speed: 0, health: 30, experienceReward: 50 });
+    this.animations = { idle: Array.from({ length: 12 }, (_, frame) => frame) };
+    this.durations = { idle: Array(12).fill(110) };
     this.idleFrameRange = [0, 12];
     this.frameDuration = 110;
     this.hitbox = { width: 52, height: 48 };
@@ -885,6 +891,8 @@ class GiantSlimeBoss extends Enemy {
   constructor(image) {
     super({ type: "giant-slime", image, frameWidth: 128, frameHeight: 128,
       frameCount: 18, size: 164, speed: 0, health: 38, experienceReward: 60 });
+    this.animations = { idle: [0, 1] };
+    this.durations = { idle: [180, 180] };
     this.idleFrameRange = [0, 2];
     this.frameDuration = 180;
     this.hitbox = { width: 96, height: 75 };

@@ -74,14 +74,16 @@ function preload() {
     snake: loadImage("src/assets/Enemies/Snake.png"),
     tackRat: loadImage("src/assets/Enemies/TackRat.png"),
     tackRatAttack: loadImage("src/assets/Enemies/TackRat_attack.png"),
-    mageRat: loadImage("src/assets/Enemies/MageRat.png")
+    mageRat: loadImage("src/assets/Enemies/MageRat.png"),
+    frogSlime: loadImage("src/assets/Enemies/slimeball.png"),
+    mageOrb: loadImage("src/assets/Enemies/RatOrb.png")
   };
   bossImages = {
     lightningRat: loadImage("src/assets/Bosses/BossRat.png"),
     giantSlime: loadImage("src/assets/Bosses/BOSS_Slime.png"),
     mageRat: loadImage("src/assets/Enemies/MageRat.png"),
-    frogSlime: loadImage("src/assets/Enemies/slimeball.png"),
-    mageOrb: loadImage("src/assets/Enemies/RatOrb.png"),
+    frogSlime: enemyImages.frogSlime,
+    mageOrb: enemyImages.mageOrb,
   }; 
 
   deathTrans = loadImage("src/assets/deathTrans.png");
@@ -219,13 +221,13 @@ function spawnEnemies() {
           let enemy;
           if (hordeType === "rats") {
             enemy = random([
-              () => new MageRat(enemyImages.mageRat),
+              () => new MageRat(enemyImages.mageRat, enemyImages.mageOrb),
               () => new TackRat(enemyImages.tackRat, enemyImages.tackRatAttack)
             ])();
           } else if (hordeType === "creepy-crawlies") {
             enemy = random([() => new Snake(enemyImages.snake), () => new Bat(enemyImages.bat)])();
           } else {
-            enemy = new SlimeFrog(enemyImages.frog);
+            enemy = new SlimeFrog(enemyImages.frog, enemyImages.frogSlime);
           }
           enemy.setPosition(random(130, width - 130), random(130, height - 130));
           return enemy;
@@ -454,6 +456,20 @@ function damagePlayer(amount = 1) {
   }
 }
 
+function teleportToCurrentFloorBoss() {
+  const floorNumber = character.currentRoom?.floorNumber ?? 1;
+  const bossRoom = dungeon.rooms.find(candidate =>
+    candidate.type === "boss" && candidate.floorNumber === floorNumber
+  );
+  if (!bossRoom) return;
+
+  character.currentRoom = bossRoom;
+  character.x = width / 2;
+  character.y = height - 120;
+  character.projectiles = [];
+  character.hitEnemiesThisCast.clear();
+}
+
 
 function keyPressed() {
   if (gameState === "title") {
@@ -481,6 +497,10 @@ function keyPressed() {
     } else {
       introMusic.pause();
     }
+  }
+
+  if ((key === "b" || key === "B") && !isSelectingClass) {
+    teleportToCurrentFloorBoss();
   }
 
   // Class selection buttons (Q, E, F)
