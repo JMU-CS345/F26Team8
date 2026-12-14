@@ -118,7 +118,7 @@ class Character {
     this.playAnimation();
     this.playItems();
     
-    this.heal();
+    this.playHealEffect();
     
     noTint();
     pop();
@@ -323,7 +323,7 @@ class Character {
     }
   }
 
-  heal(){
+  playHealEffect(){
     if (!this.potionInUse || this.action === "death") return;
     let healDuration = 100;
 
@@ -1199,7 +1199,7 @@ class Character {
           this.heal(1);
         }
       }
-      this.hitEnemiesThisCast.add(enemy);
+      this.hitEnemiesThisCast.set(enemy, Infinity);
     }
   }
 

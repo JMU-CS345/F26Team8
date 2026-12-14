@@ -49,9 +49,8 @@ class Projectile {
         this.x += this.direction * this.speed;
       }
     } else {
-    
-
-    this.x += this.direction * this.speed;
+      this.x += this.direction * this.speed;
+    }
 
     // Advance the 5-frame fireball animation
     if (millis() - this.lastFrameAt >= this.frameDuration) {
@@ -85,8 +84,8 @@ class Projectile {
         break;
       }
     }
-    }
   }
+  
 
   getHitbox() {
     return {
