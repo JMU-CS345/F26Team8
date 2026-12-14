@@ -1,6 +1,6 @@
 
 class Projectile {
-  constructor({ x, y, direction, speed = 10, damage = 1, radius = 16, img, frameCount = 5, frameDuration = 70, onHit = null }) {
+  constructor({ x, y, direction, speed = 10, damage = 1, radius = 16, img, frameCount = 5, frameDuration = 70, type = "normal", onHit = null }) {
     this.x = x;
     this.y = y;
     this.direction = direction;
@@ -14,10 +14,42 @@ class Projectile {
     this.currentFrame = 0;
     this.lastFrameAt = millis();
     this.active = true;
+    this.type = type;
+    // piercing projectiles
+    this.hitEnemies = new Set();
+
+    // Just to ensure frisbees return to the player
+    this.sx = x;
+    this.returning = false;
+    this.returnDist = 500;
   }
 
-  update(enemies) {
+  update(enemies, player) {
     if (!this.active) return;
+
+    if (this.type === "frisbee"){
+      if (!this.returning && Math.abs(this.x - this.sx) >= this.returnDist) {
+        this.returning = true;
+      }
+
+      if (this.returning) {
+        let dx = player.x - this.x;
+        let dy = player.y - this.y;
+        let distance = Math.sqrt(dx * dx + dy * dy);
+
+        if (distance <= this.speed) {
+          this.active = false;
+          return;
+        }
+
+        this.x += (dx / distance) * this.speed;
+        this.y += (dy / distance) * this.speed;
+        this.direction = dx < 0 ? -1 : 1;
+      } else {
+        this.x += this.direction * this.speed;
+      }
+    } else {
+    
 
     this.x += this.direction * this.speed;
 
@@ -28,7 +60,7 @@ class Projectile {
     }
 
     // Despawn if it hits the room walls
-    if (this.x < 40 || this.x > width - 40 || this.y < 40 || this.y > height - 40) {
+    if (this.type !== "frisbee" && (this.x < 40 || this.x > width - 40 || this.y < 40 || this.y > height - 40)) {
       this.active = false;
       return;
     }
@@ -36,7 +68,7 @@ class Projectile {
     // Check collision against living enemies
     const box = this.getHitbox();
     for (const enemy of enemies) {
-      if (enemy.health <= 0) continue;
+      if (enemy.health <= 0 || this.hitEnemies.has(enemy)) continue;
       const enemyBox = enemy.getHitbox();
       const overlaps =
         box.left < enemyBox.right &&
@@ -52,6 +84,7 @@ class Projectile {
         this.active = false;
         break;
       }
+    }
     }
   }
 

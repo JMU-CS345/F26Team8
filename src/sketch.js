@@ -4,8 +4,16 @@ let room;
 let roomImg;
 let character;
 let charImg;
-let fireImg = [];
+let fireImg;
 let iceImg;
+let item = 0;
+let death = [];
+let deathTime = 0;
+let deathTrans;
+let curItem;
+let allItems = ["mace","sword","shield","stick","frisbee"];
+let ingameImages = [];
+let transition;
 let grassImg;
 let mages = [];
 let fireSpells = [];
@@ -24,7 +32,6 @@ function preload() {
   charImg = loadImage("src/assets/character.png");
   roomData = loadJSON("src/rooms.json");
 
-  //they do nothing but break when deleted so...
   fireImg = loadImage("src/assets/Fire/Fire.png");
   iceImg = loadImage("src/assets/Ice/Ice.png");
   grassImg = loadImage("src/assets/Grass/Grass.png");
@@ -59,14 +66,33 @@ function preload() {
     loadImage("src/assets/Grass/sapseed.png")
   ];
 
+  death = [
+    loadImage("src/assets/Fire/die.png"),
+    loadImage("src/assets/Ice/die.png"),
+    loadImage("src/assets/Grass/die.png")
+  ];
+
+  ingameImages = [
+    loadImage("src/assets/playerItems/maceUse.png"),
+    loadImage("src/assets/playerItems/swordUse.png"),
+    loadImage("src/assets/playerItems/shielded.png"),
+    loadImage("src/assets/playerItems/sitckUse.png"),
+    loadImage("src/assets/playerItems/frisbeeUse.png"),
+    loadImage("src/assets/playerItems/healy.png")
+  ];
+
   enemyImages = {
     bat: loadImage("src/assets/Enemies/Bat.png"),
     frog: loadImage("src/assets/Enemies/Frogob.png"),
     snake: loadImage("src/assets/Enemies/Snake.png"),
     tackRat: loadImage("src/assets/Enemies/TackRat.png"),
     tackRatAttack: loadImage("src/assets/Enemies/TackRat_attack.png"),
-    mageRat: loadImage("src/assets/Enemies/MageRat.png")
-  };
+    mageRat: loadImage("src/assets/Enemies/MageRat.png"),
+    frogSlime: loadImage("src/assets/Enemies/slimeball.png"),
+    mageOrb: loadImage("src/assets/Enemies/RatOrb.png"),
+  }; 
+
+  deathTrans = loadImage("src/assets/deathTrans.png");
   
 }
 console.log(typeof TitleScreen);
@@ -88,12 +114,15 @@ function setup() {
 
   dungeon = new Dungeon();
   dungeon.generateDungeon();
-
+  console.log("temptrans:", typeof temptrans);
+  console.log("deathTrans:", deathTrans);
+  transition = new TempTrans(deathTrans);
   // Create the room background renderer
   room = new Room(roomImg, roomData);
 
+  curItem = allItems[item];
   // Create the player
-  character = new Character(fireImages, iceImages, grassImages);
+  character = new Character(fireImages, iceImages, grassImages, death, ingameImages , curItem);
 
   // Character class selection
   classSelection = new ClassSelection();
@@ -117,7 +146,13 @@ function draw() {
     titleScreen.drawTitleScreen();
     return;
   }
-  background(35);
+
+  if (character.dead) {
+    background(0);
+    character.update();
+    character.display();
+  } else {
+    background(35);
 
   cursor("src/assets/Cursor.png");
   //room.loadRoom();
@@ -131,6 +166,8 @@ function draw() {
     updateCurrentRoomGold();
     displayCurrentRoomGold();
     displayCurrentRoomEnemies();
+
+
     character.display();
     drawHealth();
     drawGoldCounter();
@@ -141,10 +178,33 @@ function draw() {
     classSelection.remove = !isSelectingClass;
     classSelection.draw();
   }
+  }
+  
+
+  /*if (character.dead){
+
+  }*/
+
+  if (character.dead && character.action === "death" && character.currentFrame === character.durations.length - 1 && transition.transition === ""){
+    if (millis() - deathTime >= transition.deathdelay)
+    transition.start("death");
+  }
   // Draw temporary doorway indicators
-  room.drawDoors(character.currentRoom, hasLivingEnemies(character.currentRoom));
+  if(!character.dead){
+    room.drawDoors(character.currentRoom, hasLivingEnemies(character.currentRoom));
+  }
+  
 
-
+  if (transition.transition !== ""){
+    transition.update();
+    if (transition.restarted){
+      restartRun();
+      transition.restarted = false;
+    }
+    if (transition.finished){
+      transition.reset();
+    }
+  }
   
 }
 
@@ -324,7 +384,9 @@ function drawExperienceBar() {
 function restartRun() {
   dungeon.generateDungeon();
   character.reset(dungeon.rooms[0]);
+  //transition.reset();
   gold = 0;
+  //deathTime = 0;
   experience = 0;
   playerLevel = 1;
   spawnEnemies();
@@ -333,6 +395,14 @@ function restartRun() {
 // Enemies can call this when they hit the player.
 function damagePlayer(amount = 1, source = "contact") {
   if (character.takeDamage(amount)) restartRun();
+  if (character.dead) return;
+  if (character.takeDamage(amount)){
+    deathTime = millis();
+
+    for (const roomGen of dungeon.rooms) {
+    roomGen.enemies = [];
+  }
+  }
 }
 
 
@@ -348,6 +418,18 @@ function keyPressed() {
 
   if (key === "r" || key === "R") {
     restartRun();
+  }
+  if (key === "d" || key === "d") {
+    damagePlayer(5);
+  }
+  if (key === "," || key === ".") {
+    if(item >= 4){
+      item = 0;
+    } else {
+      item++;
+    }
+    curItem = allItems[item];
+    character.curItem = curItem;
   }
 
   if (key === "k" || key === "K") {
