@@ -44,7 +44,7 @@ function preload() {
     loadImage("src/assets/Fire/F4.png"),
     loadImage("src/assets/Fire/F5.png"),
     loadImage("src/assets/Fire/Fire 1_1.png"),
-    
+    loadImage("src/assets/Fire/Fire 5_1.png"),
   ];
   iceImages = [
     loadImage("src/assets/Ice/Mage1.png"),
@@ -53,7 +53,7 @@ function preload() {
     loadImage("src/assets/Ice/I3.png"),
     loadImage("src/assets/Ice/I4.png"),
     loadImage("src/assets/Ice/I5.png"),
-    
+    loadImage("src/assets/Ice/Ice 1_1.png"),
   ];
   grassImages = [
     loadImage("src/assets/Grass/Mage3.png"),
@@ -62,6 +62,8 @@ function preload() {
     loadImage("src/assets/Grass/G3.png"),
     loadImage("src/assets/Grass/G4.png"),
     loadImage("src/assets/Grass/G5.png"),
+    loadImage("src/assets/Grass/Flowe.png"),
+    loadImage("src/assets/Grass/sapseed.png")
   ];
 
   death = [
@@ -391,7 +393,8 @@ function restartRun() {
 }
 
 // Enemies can call this when they hit the player.
-function damagePlayer(amount = 1) {
+function damagePlayer(amount = 1, source = "contact") {
+  if (character.takeDamage(amount)) restartRun();
   if (character.dead) return;
   if (character.takeDamage(amount)){
     deathTime = millis();

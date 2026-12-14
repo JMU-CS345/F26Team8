@@ -38,6 +38,13 @@ class Enemy {
     this.lastContactDamageAt = -Infinity;
     this.hitbox = { width: size * 0.55, height: size * 0.5 };
     this.showHitbox = false;
+    this.frozenUntil = 0;
+    this.slowedUntil = 0;
+    this.slowMultiplier = 1;
+    this.poisonedUntil = 0;
+    this.nextPoisonTickAt = 0;
+    this.poisonTickInterval = 1000; 
+    this.poisonTickDamage = 1;
   }
 
   setPosition(x, y) {
@@ -46,6 +53,8 @@ class Enemy {
   }
 
   update(player) {
+    this.updatePoison();
+    if (this.isFrozen()) return;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const distance = Math.hypot(dx, dy);
@@ -117,8 +126,9 @@ class Enemy {
   // Ground enemies stay inside the room walls. Rooms currently have no
   // interior obstacles; this also gives future obstacle collision a clear hook.
   move(dx, dy, speed) {
-    this.x = constrain(this.x + dx * speed, 66, width - 66);
-    this.y = constrain(this.y + dy * speed, 66, height - 66);
+    const activeSpeed = this.isSlowed() ? speed * this.slowMultiplier : speed;
+    this.x = constrain(this.x + dx * activeSpeed, 66, width - 66);
+    this.y = constrain(this.y + dy * activeSpeed, 66, height - 66);
   }
 
   // shockingly works
@@ -138,6 +148,14 @@ class Enemy {
     imageMode(CENTER);
     translate(this.x, this.y);
     scale(this.direction, 1);
+    if (this.isFrozen()) {
+      tint(130, 215, 255);
+    } else if (this.isPoisoned()) {
+      tint(120, 240, 130);
+    } else if (this.isSlowed()) {
+      tint(180, 230, 255);
+    }
+    image(animation.image, 0, 0, this.size, this.size,
   
 
     const offsetX = animation.offsetX === undefined ? 0 : animation.offsetX;
@@ -151,6 +169,7 @@ class Enemy {
     }
     image(animation.image, offsetX, offsetY, drawWidth, drawHeight,
       animation.frame * animation.frameWidth, 0, animation.frameWidth, animation.frameHeight);
+    noTint();
 
     noTint();
 
@@ -190,6 +209,58 @@ class Enemy {
     this.health = Math.max(0, this.health - amount);
     this.hitFlash = millis() + 130;
     return this.health === 0;
+  }
+
+  freeze(durationMs = 2500) {
+    this.frozenUntil = Math.max(this.frozenUntil, millis() + durationMs);
+  }
+
+  isFrozen() {
+    return millis() < this.frozenUntil;
+  }
+
+  applySlow(durationMs = 3000, multiplier = 0.45) {
+    this.slowedUntil = Math.max(this.slowedUntil, millis() + durationMs);
+    this.slowMultiplier = multiplier;
+  }
+
+  isSlowed() {
+    return millis() < this.slowedUntil;
+  }
+
+  applyKnockback(sourceX, sourceY, force = 65) {
+    const dx = this.x - sourceX;
+    const dy = this.y - sourceY;
+    const dist = Math.hypot(dx, dy);
+
+    const dirX = dist > 0 ? dx / dist : 1;
+    const dirY = dist > 0 ? dy / dist : 0;
+
+    const margin = this.type === "bat" ? 36 : 66;
+    this.x = constrain(this.x + dirX * force, margin, width - margin);
+    this.y = constrain(this.y + dirY * force, margin, height - margin);
+  }
+
+  applyPoison(durationMs = 3500, tickDamage = 1, tickInterval = 1000) {
+    const now = millis();
+    if (!this.isPoisoned()) {
+      this.nextPoisonTickAt = now + tickInterval;
+    }
+    this.poisonedUntil = Math.max(this.poisonedUntil, now + durationMs);
+    this.poisonTickDamage = tickDamage;
+    this.poisonTickInterval = tickInterval;
+  }
+
+  isPoisoned() {
+    return millis() < this.poisonedUntil;
+  }
+
+  updatePoison() {
+    if (!this.isPoisoned() || this.health <= 0) return;
+    if (millis() >= this.nextPoisonTickAt) {
+      this.takeDamage(this.poisonTickDamage);
+      this.nextPoisonTickAt += this.poisonTickInterval;
+    }
   }
 }
 
@@ -515,6 +586,8 @@ class TackRat extends Enemy {
   }
 
   update(player) {
+    this.updatePoison();
+    if (this.isFrozen()) return;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const distance = Math.hypot(dx, dy);
@@ -622,11 +695,14 @@ class MageProjectile {
     }
 
     const box = player.getHitbox();
-    const nearestX = constrain(this.x, box.left, box.right);
-    const nearestY = constrain(this.y, box.top, box.bottom);
+    const shieldPadding = player.isIceShieldActive() ? 6 : 0;
+    const nearestX = constrain(this.x, box.left - shieldPadding, box.right + shieldPadding);
+    const nearestY = constrain(this.y, box.top - shieldPadding, box.bottom + shieldPadding);
     if (Math.hypot(this.x - nearestX, this.y - nearestY) <= this.radius) {
       this.destroyed = true;
-      damagePlayer(1);
+      if (!player.isIceShieldActive()) {
+        damagePlayer(1, "projectile");
+      }
     }
     this.updateAnimation();
   }
@@ -737,6 +813,10 @@ class MageRat extends Enemy {
   }
 
   update(player) {
+    this.updatePoison();
+    for (const projectile of this.projectiles) projectile.update(player);
+    this.projectiles = this.projectiles.filter(projectile => !projectile.destroyed);
+    if (this.isFrozen()) return;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const distance = Math.hypot(dx, dy);

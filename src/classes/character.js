@@ -81,10 +81,20 @@ class Character {
     this.hitFlash = 0;
     this.lastDamageAt = -Infinity;
 
-    this.hitEnemiesThisCast = new Set();
+    this.hitEnemiesThisCast = new Map();
 
     this.projectiles = [];
     this.spellSpawnedThisCast = false;
+
+    // Fire spell 5 pillars
+    this.pillars = [];
+    this.pendingPillars = [];
+
+    // Ice spell 1 ice beam
+    this.beams = [];
+
+    // Grass spell 3 flower
+    this.flowers = [];
   }
   // Updates current animation and direction of character
   update(){
@@ -117,10 +127,40 @@ class Character {
       proj.display(this.showHitbox);
     }
 
+    for (const pillar of this.pillars) {
+      pillar.display(this.showHitbox);
+    }
+
+    for (const beam of this.beams) {
+      beam.display(this.showHitbox);
+    }
+
+    for (const flower of this.flowers) {
+      flower.display(this.showHitbox);
+    }
+
     //Shows the hitboxes of spells
     if (this.showHitbox) {
+
+      if (this.isIceShieldActive()) {
+        const hitbox = this.getHitbox();
+        push();
+        noFill();
+        stroke(100, 220, 255);
+        strokeWeight(3);
+        rectMode(CORNERS);
+        rect(hitbox.left - 6, hitbox.top - 6, hitbox.right + 6, hitbox.bottom + 6);
+        pop();
+        return;
+      }
+
       const spellBox = this.getSpellHitbox();
-      if (spellBox) {
+      const isNonMeleeSpell =
+      (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) ||
+      (this.element === "ice" && (this.action === "Spell1" || this.action === "Spell2")) ||
+      (this.element === "grass" && (this.action === "Spell3" || this.action === "Spell5"));
+
+      if (spellBox && !isNonMeleeSpell) {
         push();
         noFill();
         stroke(255, 200, 0);
@@ -455,6 +495,7 @@ class Character {
         this.spell4 = this.fireImages[4];
         this.spell5 = this.fireImages[5];
         this.fireballImg = this.fireImages[6];
+        this.firePillarImg = this.fireImages[7];
         this.deathAni = this.death[0];
         break;
       case "ice":
@@ -465,6 +506,7 @@ class Character {
         this.spell3 = this.iceImages[5];
         this.spell4 = this.iceImages[3];
         this.spell5 = this.iceImages[4];
+        this.iceBeamImg = this.iceImages[6];
         this.deathAni = this.death[1];
         break;
       case "grass":
@@ -475,6 +517,8 @@ class Character {
         this.spell3 = this.grassImages[3];
         this.spell4 = this.grassImages[4];
         this.spell5 = this.grassImages[5];
+        this.grassFlowerImg = this.grassImages[6];
+        this.sapSeedImg = this.grassImages[7];
         this.deathAni = this.death[2];
         break;
     }
@@ -509,11 +553,20 @@ class Character {
     this.projectiles = [];
     this.hitEnemiesThisCast.clear();
     this.spellSpawnedThisCast = false;
+    this.pillars = [];
+    this.pendingPillars = [];
+    this.beams = [];
+    this.flowers = [];
   }
 
   // Apply one point of damage. Returns true when this hit causes death.
-  takeDamage(amount = 1) {
+  takeDamage(amount = 1, source = "contact") {
     if (!Number.isFinite(amount) || amount <= 0) return false;
+
+    // Ice shield can block damage
+    if (source === "projectile" && this.isIceShieldActive()) {
+      return false;
+    }
 
     if (millis() - this.lastDamageAt < 700) return false;
     this.lastDamageAt = millis();
@@ -563,6 +616,13 @@ class Character {
     // Switch to the neighboring room
     this.projectiles = [];
     this.currentRoom = nextRoom;
+
+    this.pillars = [];
+    this.pendingPillars = [];
+
+    this.beams = [];
+
+    this.flowers = [];
 
     // Place the player just inside the opposite doorway
     switch (direction) {
@@ -785,29 +845,39 @@ class Character {
   }
 
   getSpellHitbox() {
+
+    const isNonMeleeSpell =
+      (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) ||
+      (this.element === "ice" && (this.action === "Spell1" || this.action === "Spell2")) ||
+      (this.element === "grass" && (this.action === "Spell3" || this.action === "Spell5"));
+
+    if (isNonMeleeSpell) {
+      return;
+    }
+
     if (!this.casting || !this.action.startsWith("Spell")) return null;
 
     const spellData = {
       fire: {
-        Spell1: [15, 1, 86, 126, 1, 3],
-        Spell2: [-1, -5, 254, 254, 3, 10],
-        Spell3: [92, 1, 240, 126, 4, 18],
-        Spell4: [124, 1, 304, 126, 2, 6],
-        Spell5: [11, 1, 78, 126, 4, 14]
+        Spell1: [11.25, 0.75, 64.5, 94.5, 1, 3],
+        Spell2: [-0.75, -3.75, 190.5, 190.5, 3, 10],
+        Spell3: [69, 0.75, 180, 94.5, 4, 18],
+        Spell4: [93, 0.75, 228, 94.5, 2, 6],
+        Spell5: [8.25, 0.75, 58.5, 94.5, 4, 14]
       },
       ice: {
-        Spell1: [26, 1, 108, 126, 2, 6],
-        Spell2: [36, 1, this.size, 126, 3, 12],
-        Spell3: [108, 1, 272, 126, 3, 12],
-        Spell4: [67, -5, 190, 138, 2, 7],
-        Spell5: [62, -1, 180, 154, 2, 7]
+        Spell1: [19.5, 0.75, 81, 94.5, 2, 6],
+        Spell2: [27, 0.75, this.size, 94.5, 3, 12],
+        Spell3: [81, 0.75, 204, 94.5, 3, 12],
+        Spell4: [50.25, -3.75, 142.5, 103.5, 2, 7],
+        Spell5: [46.5, -0.75, 135, 115.5, 2, 7]
       },
       grass: {
-        Spell1: [46, 1, 148, 126, 2, 8],
-        Spell2: [79, 1, 214, 126, 3, 9],
-        Spell3: [58, 1, 172, 126, 4, 16],
-        Spell4: [50, 1, 156, 126, 4, 15],
-        Spell5: [24, 1, 104, 126, 3, 9]
+        Spell1: [34.5, 0.75, 111, 94.5, 2, 8],
+        Spell2: [59.25, 0.75, 160.5, 94.5, 3, 9],
+        Spell3: [43.5, 0.75, 129, 94.5, 4, 16],
+        Spell4: [37.5, 0.75, 117, 94.5, 4, 15],
+        Spell5: [18, 0.75, 78, 94.5, 3, 9]
       }
     }
 
@@ -907,8 +977,147 @@ class Character {
       );
     }
 
-    // Update active projectiles
+    // Queue 4-7 fire pillars along a path on Fire Spell 5 release frame
+    if (
+      this.casting &&
+      this.element === "fire" &&
+      this.action === "Spell5" &&
+      this.currentFrame === 4 &&
+      !this.spellSpawnedThisCast
+    ) {
+      this.spellSpawnedThisCast = true;
+      const count = floor(random(4, 8));
+      const spacing = 60;
+      const spawnInterval = 110;
+      const waveAmplitude = random(-10, 10);
+
+      for (let i = 0; i < count; i++) {
+        const px = constrain(
+          this.x + this.direction * (55 + i * spacing),
+          66,
+          width - 66
+        );
+        const py = constrain(
+          this.y + Math.sin(i * 0.9) * waveAmplitude,
+          80,
+          height - 80
+        );
+
+        this.pendingPillars.push({
+          x: px,
+          y: py,
+          spawnAt: millis() + i * spawnInterval
+        });
+      }
+    }
+
+    // Spawn queued pillars sequentially as their timers arrive
+    for (let i = this.pendingPillars.length - 1; i >= 0; i--) {
+      const next = this.pendingPillars[i];
+      if (millis() >= next.spawnAt) {
+        this.pillars.push(
+          new FirePillar({
+            x: next.x,
+            y: next.y,
+            img: this.firePillarImg,
+            damage: 2,
+            frameCount: 9,
+            frameDuration: 75
+          })
+        );
+        this.pendingPillars.splice(i, 1);
+      }
+    }
+
+    // Spawn Ice Spell 1 beam once during the release frame
+    if (
+      this.casting &&
+      this.element === "ice" &&
+      this.action === "Spell1" &&
+      this.currentFrame === 3 &&
+      !this.spellSpawnedThisCast
+    ) {
+      this.spellSpawnedThisCast = true;
+      this.beams.push(
+        new IceBeam({
+          startX: this.x + 20 * this.direction,
+          y: this.y + 2,
+          direction: this.direction,
+          img: this.iceBeamImg,
+          damage: 1,
+          beamHeight: 26,
+          duration: 350,
+          frameCount: 1 // Change if Ice 1_1.png is a multi-frame sprite sheet
+        })
+      );
+    }
+
+    // Spawn Grass Spell 3 healing flower once during the cast
+    if (
+      this.casting &&
+      this.element === "grass" &&
+      this.action === "Spell3" &&
+      this.currentFrame === 8 &&
+      !this.spellSpawnedThisCast
+    ) {
+      this.spellSpawnedThisCast = true;
+      const flowerX = constrain(this.x + 125 * this.direction, 75, width - 75);
+      const flowerY = constrain(this.y + 15, 75, height - 75);
+
+      this.flowers.push(
+        new HealingFlower({
+          x: flowerX,
+          y: flowerY,
+          img: this.grassFlowerImg,
+          healAmount: 1,
+          radius: 24,
+          frameCount: 11,
+          frameDuration: 100
+        })
+      );
+    }
+
+    if (
+      this.casting &&
+      this.element === "grass" &&
+      this.action === "Spell5" &&
+      this.currentFrame === 5 &&
+      !this.spellSpawnedThisCast
+    ) {
+      this.spellSpawnedThisCast = true;
+      this.projectiles.push(
+        new Projectile({
+          x: this.x + 18 * this.direction,
+          y: this.y + 4,
+          direction: this.direction,
+          speed: 10,
+          damage: 1,
+          radius: 14,
+          img: this.sapSeedImg,
+          frameCount: 1, 
+          frameDuration: 70,
+          onHit: (enemy) => {
+            enemy.applyPoison(3500, 1, 1000); // 1 poison damage per second for 3.5s (3 ticks)
+          }
+        })
+      );
+    }
+    
     const enemies = this.currentRoom?.enemies || [];
+
+    // Update active healing flowers
+    for (const flower of this.flowers) {
+      flower.update(enemies, this);
+    }
+    this.flowers = this.flowers.filter(flower => flower.active);
+
+    // Update active beams
+    for (const beam of this.beams) {
+      beam.update(enemies, this.x, this.y);
+    }
+    this.beams = this.beams.filter(beam => beam.active);
+
+    // Update active projectiles
     for (const proj of this.projectiles) {
       proj.update(enemies, this);
     }
@@ -919,15 +1128,36 @@ class Character {
     }
     this.projectiles = this.projectiles.filter(proj => proj.active);
 
-    // Keep your melee/AoE spell hitbox check for non-projectile spells
-    if (this.element === "fire" && this.action === "Spell1") return;
+    // Update active fire pillars
+    for (const pillar of this.pillars) {
+      pillar.update(enemies);
+    }
+    this.pillars = this.pillars.filter(pillar => pillar.active);
+
+    // Skip stationary melee hitbox for projectile and pillar spells
+    const isNonMeleeSpell =
+      (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) ||
+      (this.element === "ice" && (this.action === "Spell1" || this.action === "Spell2")) ||
+      (this.element === "grass" && (this.action === "Spell3" || this.action === "Spell5"));
+
+    if (isNonMeleeSpell) {
+      return;
+    }
 
     const spellHitbox = this.getSpellHitbox();
     if (!spellHitbox || !this.currentRoom) return;
 
+    const isIceFreezeSpell = this.element === "ice" && this.action === "Spell4";
+    const isIceKnockbackSlowSpell = this.element === "ice" && this.action === "Spell5";
+    const isGrassLifestealSpell = this.element === "grass" && this.action === "Spell2";
+    const isGrassKnockbackSpell = this.element === "grass" && this.action === "Spell4";
+    const isFireTickSpell = this.element === "fire" && this.action === "Spell3";
+
     const damage = this.getSpellDamage();
+    const now = millis();
+
     for (const enemy of enemies) {
-      if (this.hitEnemiesThisCast.has(enemy)) continue;
+      if (enemy.health <= 0) continue;
 
       const enemyBox = enemy.getHitbox();
       const overlaps =
@@ -936,10 +1166,55 @@ class Character {
         spellHitbox.top < enemyBox.bottom &&
         spellHitbox.bottom > enemyBox.top;
 
-      if (overlaps) {
-        enemy.takeDamage(damage);
-        this.hitEnemiesThisCast.add(enemy);
+      
+      if (!overlaps) {
+        if (isFireTickSpell) {
+          this.hitEnemiesThisCast.delete(enemy);
+        }
+        continue;
       }
+
+      if (isFireTickSpell) {
+        const nextTickAt = this.hitEnemiesThisCast.get(enemy) ?? 0;
+        if (now >= nextTickAt) {
+          enemy.takeDamage(0.35); 
+          this.hitEnemiesThisCast.set(enemy, now + 200); 
+        }
+        continue;
+      }
+
+      if (this.hitEnemiesThisCast.has(enemy)) continue;
+
+      if (isIceFreezeSpell) {
+        enemy.freeze(2500);
+      } else if (isGrassKnockbackSpell) {
+        enemy.applyKnockback(this.x, this.y, 175);
+      } else {
+        enemy.takeDamage(damage);
+        if (isIceKnockbackSlowSpell) {
+          enemy.applyKnockback(this.x, this.y, 70);
+          enemy.applySlow(3000, 0.45);
+        }
+        if (isGrassLifestealSpell) {
+          this.heal(1);
+        }
+      }
+      this.hitEnemiesThisCast.add(enemy);
     }
+  }
+
+  isIceShieldActive() {
+    return (
+      this.casting &&
+      this.element === "ice" &&
+      this.action === "Spell2" &&
+      this.currentFrame >= 2 &&
+      this.currentFrame <= 13
+    );
+  }
+
+  heal(amount = 1) {
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    this.health = Math.min(this.maxHealth, this.health + amount);
   }
 }
