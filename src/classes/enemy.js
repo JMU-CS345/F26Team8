@@ -155,9 +155,7 @@ class Enemy {
     } else if (this.isSlowed()) {
       tint(180, 230, 255);
     }
-    image(animation.image, 0, 0, this.size, this.size,
   
-
     const offsetX = animation.offsetX === undefined ? 0 : animation.offsetX;
     const offsetY = animation.offsetY === undefined ? 0 : animation.offsetY;
     const drawWidth = animation.drawWidth || this.size;

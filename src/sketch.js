@@ -394,14 +394,12 @@ function restartRun() {
 
 // Enemies can call this when they hit the player.
 function damagePlayer(amount = 1, source = "contact") {
-  if (character.takeDamage(amount)) restartRun();
   if (character.dead) return;
-  if (character.takeDamage(amount)){
+  if (character.takeDamage(amount, source)) {
     deathTime = millis();
-
     for (const roomGen of dungeon.rooms) {
-    roomGen.enemies = [];
-  }
+      roomGen.enemies = [];
+    }
   }
 }
 
