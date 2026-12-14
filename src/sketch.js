@@ -80,6 +80,8 @@ function preload() {
   };
   bossImages = {
     lightningRat: loadImage("src/assets/Bosses/BossRat.png"),
+    lightningAttack: loadImage("src/assets/Bosses/Ning1.png"),
+    ratReappear: loadImage("src/assets/Bosses/Ning2.png"),
     giantSlime: loadImage("src/assets/Bosses/BOSS_Slime.png"),
     floorSlime: loadImage("src/assets/Bosses/FloorSlime.png"),
     mageRat: loadImage("src/assets/Enemies/MageRat.png"),
@@ -284,11 +286,15 @@ function spawnEnemies() {
       const boss = createFloorBoss(roomGen);
       if (boss) {
         boss.setPosition(width / 2, height / 2);
-        const minions = createEnemyPack(roomGen.floorNumber, roomGen.floorNumber, [
-          { x: width / 2, y: height / 2, radius: 150 },
-          { x: width / 2, y: height - 120, radius: 95 }
-        ]);
-        roomGen.enemies = [boss, ...minions];
+        const scriptedMinions = [];
+        if (roomGen.bossType === "lightning-rat") {
+          const firstMageRat = new MageRat(enemyImages.mageRat, enemyImages.mageOrb);
+          const secondMageRat = new MageRat(enemyImages.mageRat, enemyImages.mageOrb);
+          firstMageRat.setPosition(width / 2 - 220, height / 2 - 100);
+          secondMageRat.setPosition(width / 2 + 220, height / 2 - 100);
+          scriptedMinions.push(firstMageRat, secondMageRat);
+        }
+        roomGen.enemies = [boss, ...scriptedMinions];
       }
       continue;
     }
@@ -312,7 +318,9 @@ function spawnEnemies() {
 }
 
 function createFloorBoss(roomGen) {
-  if (roomGen.bossType === "lightning-rat") return new LightningRatBoss(bossImages.lightningRat);
+  if (roomGen.bossType === "lightning-rat") {
+    return new LightningRatBoss(bossImages.lightningRat, bossImages.lightningAttack, bossImages.ratReappear);
+  }
   if (roomGen.bossType === "giant-slime") return new GiantSlimeBoss(bossImages.giantSlime, bossImages.floorSlime);
   return null;
 }
