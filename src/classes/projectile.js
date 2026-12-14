@@ -1,6 +1,6 @@
 
 class Projectile {
-  constructor({ x, y, direction, speed = 10, damage = 1, radius = 16, img, frameCount = 5, frameDuration = 70 }) {
+  constructor({ x, y, direction, speed = 10, damage = 1, radius = 16, img, frameCount = 5, frameDuration = 70, onHit = null }) {
     this.x = x;
     this.y = y;
     this.direction = direction;
@@ -10,6 +10,7 @@ class Projectile {
     this.img = img;
     this.frameCount = frameCount;
     this.frameDuration = frameDuration;
+    this.onHit = onHit;
     this.currentFrame = 0;
     this.lastFrameAt = millis();
     this.active = true;
@@ -45,6 +46,9 @@ class Projectile {
 
       if (overlaps) {
         enemy.takeDamage(this.damage);
+        if (typeof this.onHit === "function") {
+          this.onHit(enemy);
+        }
         this.active = false;
         break;
       }

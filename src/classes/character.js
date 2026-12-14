@@ -123,7 +123,7 @@ class Character {
       const isNonMeleeSpell =
       (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) ||
       (this.element === "ice" && (this.action === "Spell1" || this.action === "Spell2")) ||
-      (this.element === "grass" && this.action === "Spell3");
+      (this.element === "grass" && (this.action === "Spell3" || this.action === "Spell5"));
 
       if (spellBox && !isNonMeleeSpell) {
         push();
@@ -385,6 +385,7 @@ class Character {
         this.spell4 = this.grassImages[4];
         this.spell5 = this.grassImages[5];
         this.grassFlowerImg = this.grassImages[6];
+        this.sapSeedImg = this.grassImages[7];
         break;
     }
   }
@@ -683,7 +684,7 @@ class Character {
     const isNonMeleeSpell =
       (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) ||
       (this.element === "ice" && (this.action === "Spell1" || this.action === "Spell2")) ||
-      (this.element === "grass" && this.action === "Spell3");
+      (this.element === "grass" && (this.action === "Spell3" || this.action === "Spell5"));
 
     if (isNonMeleeSpell) {
       return;
@@ -870,6 +871,32 @@ class Character {
         })
       );
     }
+
+    if (
+      this.casting &&
+      this.element === "grass" &&
+      this.action === "Spell5" &&
+      this.currentFrame === 5 &&
+      !this.spellSpawnedThisCast
+    ) {
+      this.spellSpawnedThisCast = true;
+      this.projectiles.push(
+        new Projectile({
+          x: this.x + 18 * this.direction,
+          y: this.y + 4,
+          direction: this.direction,
+          speed: 10,
+          damage: 1,
+          radius: 14,
+          img: this.sapSeedImg,
+          frameCount: 1, 
+          frameDuration: 70,
+          onHit: (enemy) => {
+            enemy.applyPoison(3500, 1, 1000); // 1 poison damage per second for 3.5s (3 ticks)
+          }
+        })
+      );
+    }
     
     const enemies = this.currentRoom?.enemies || [];
 
@@ -901,7 +928,7 @@ class Character {
     const isNonMeleeSpell =
       (this.element === "fire" && (this.action === "Spell1" || this.action === "Spell5")) ||
       (this.element === "ice" && (this.action === "Spell1" || this.action === "Spell2")) ||
-      (this.element === "grass" && this.action === "Spell3");
+      (this.element === "grass" && (this.action === "Spell3" || this.action === "Spell5"));
 
     if (isNonMeleeSpell) {
       return;

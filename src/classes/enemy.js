@@ -32,6 +32,10 @@ class Enemy {
     this.frozenUntil = 0;
     this.slowedUntil = 0;
     this.slowMultiplier = 1;
+    this.poisonedUntil = 0;
+    this.nextPoisonTickAt = 0;
+    this.poisonTickInterval = 1000; 
+    this.poisonTickDamage = 1;
   }
 
   setPosition(x, y) {
@@ -40,6 +44,7 @@ class Enemy {
   }
 
   update(player) {
+    this.updatePoison();
     if (this.isFrozen()) return;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
@@ -112,6 +117,8 @@ class Enemy {
     scale(this.direction, 1);
     if (this.isFrozen()) {
       tint(130, 215, 255);
+    } else if (this.isPoisoned()) {
+      tint(120, 240, 130);
     } else if (this.isSlowed()) {
       tint(180, 230, 255);
     }
@@ -184,6 +191,28 @@ class Enemy {
     const margin = this.type === "bat" ? 36 : 66;
     this.x = constrain(this.x + dirX * force, margin, width - margin);
     this.y = constrain(this.y + dirY * force, margin, height - margin);
+  }
+
+  applyPoison(durationMs = 3500, tickDamage = 1, tickInterval = 1000) {
+    const now = millis();
+    if (!this.isPoisoned()) {
+      this.nextPoisonTickAt = now + tickInterval;
+    }
+    this.poisonedUntil = Math.max(this.poisonedUntil, now + durationMs);
+    this.poisonTickDamage = tickDamage;
+    this.poisonTickInterval = tickInterval;
+  }
+
+  isPoisoned() {
+    return millis() < this.poisonedUntil;
+  }
+
+  updatePoison() {
+    if (!this.isPoisoned() || this.health <= 0) return;
+    if (millis() >= this.nextPoisonTickAt) {
+      this.takeDamage(this.poisonTickDamage);
+      this.nextPoisonTickAt += this.poisonTickInterval;
+    }
   }
 }
 
@@ -268,6 +297,7 @@ class TackRat extends Enemy {
   }
 
   update(player) {
+    this.updatePoison();
     if (this.isFrozen()) return;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
@@ -397,6 +427,7 @@ class MageRat extends Enemy {
   }
 
   update(player) {
+    this.updatePoison();
     for (const projectile of this.projectiles) projectile.update(player);
     this.projectiles = this.projectiles.filter(projectile => !projectile.destroyed);
     if (this.isFrozen()) return;
