@@ -888,21 +888,26 @@ class LightningRatBoss extends Enemy {
 // Miniboss 2: leaps toward the player and briefly leaves a damaging slime
 // patch at each landing point.
 class GiantSlimeBoss extends Enemy {
-  constructor(image) {
+  constructor(image, hazardImage) {
     super({ type: "giant-slime", image, frameWidth: 128, frameHeight: 128,
       frameCount: 18, size: 164, speed: 0, health: 38, experienceReward: 60 });
-    this.animations = { idle: [0, 1] };
-    this.durations = { idle: [180, 180] };
+    this.animations = { idle: [0, 1], jump: [2, 3, 4, 5, 6, 7, 8, 9] };
+    this.durations = { idle: [180, 180], jump: Array(8).fill(55) };
     this.idleFrameRange = [0, 2];
     this.frameDuration = 180;
     this.hitbox = { width: 96, height: 75 };
+    this.hazardImage = hazardImage;
     this.nextJumpAt = millis() + 900;
     this.hazards = [];
-    this.jumpingUntil = 0;
+    this.jumpStartedAt = 0;
+    this.jumpDuration = 500;
+    this.jumpFrom = null;
+    this.jumpTo = null;
+    this.jumpCount = 0;
+    this.spawnedMinions = 0;
   }
 
-  update(player) {
-    this.updateAnimation();
+  update(player, room) {
     this.hazards = this.hazards.filter(hazard => hazard.expiresAt > millis());
     for (const hazard of this.hazards) {
       if (Math.hypot(player.x - hazard.x, player.y - hazard.y) < hazard.radius + 12 &&
@@ -911,16 +916,48 @@ class GiantSlimeBoss extends Enemy {
         damagePlayer(1);
       }
     }
+
+    if (this.action === "jump") {
+      const progress = constrain((millis() - this.jumpStartedAt) / this.jumpDuration, 0, 1);
+      this.x = this.jumpFrom.x + (this.jumpTo.x - this.jumpFrom.x) * progress;
+      this.y = this.jumpFrom.y + (this.jumpTo.y - this.jumpFrom.y) * progress;
+      this.updateAnimation();
+
+      if (progress >= 1) {
+        this.action = "idle";
+        this.hazards.push({ x: this.x, y: this.y, radius: 48,
+          expiresAt: millis() + 7000, lastHitAt: -Infinity });
+        this.nextJumpAt = millis() + random(950, 1500);
+
+        const minionLimit = 2 + (room?.floorNumber || 1);
+        if (room && this.jumpCount % 2 === 0 && this.spawnedMinions < minionLimit) {
+          const minion = new SlimeFrog(enemyImages.frog, enemyImages.frogSlime);
+          minion.setPosition(
+            constrain(this.x + random(-90, 90), 100, width - 100),
+            constrain(this.y + random(-90, 90), 100, height - 100)
+          );
+          room.enemies.push(minion);
+          this.spawnedMinions++;
+        }
+      }
+      this.tryContactDamage(player);
+      return;
+    }
+
+    this.updateAnimation();
     if (millis() >= this.nextJumpAt) {
-      if (millis() < this.jumpingUntil) return;
       const dx = player.x - this.x;
       const dy = player.y - this.y;
       const distance = Math.hypot(dx, dy) || 1;
-      this.x = constrain(this.x + dx / distance * random(100, 190), 110, width - 110);
-      this.y = constrain(this.y + dy / distance * random(100, 190), 110, height - 110);
-      this.hazards.push({ x: this.x, y: this.y, radius: 48, expiresAt: millis() + 7000, lastHitAt: -Infinity });
-      this.jumpingUntil = millis() + 380;
-      this.nextJumpAt = millis() + random(1450, 2300);
+      const rollDistance = random(170, 260);
+      this.jumpFrom = { x: this.x, y: this.y };
+      this.jumpTo = {
+        x: constrain(this.x + dx / distance * rollDistance, 110, width - 110),
+        y: constrain(this.y + dy / distance * rollDistance, 110, height - 110)
+      };
+      this.jumpStartedAt = millis();
+      this.action = "jump";
+      this.jumpCount++;
     }
     this.tryContactDamage(player);
   }
@@ -928,9 +965,15 @@ class GiantSlimeBoss extends Enemy {
   display() {
     for (const hazard of this.hazards) {
       push();
-      noStroke();
-      fill(81, 65, 194, 125);
-      ellipse(hazard.x, hazard.y, hazard.radius * 2, hazard.radius);
+      if (this.hazardImage) {
+        imageMode(CENTER);
+        tint(255, 180);
+        image(this.hazardImage, hazard.x, hazard.y, hazard.radius * 2, hazard.radius);
+      } else {
+        noStroke();
+        fill(81, 65, 194, 125);
+        ellipse(hazard.x, hazard.y, hazard.radius * 2, hazard.radius);
+      }
       pop();
     }
     super.display();

@@ -81,6 +81,7 @@ function preload() {
   bossImages = {
     lightningRat: loadImage("src/assets/Bosses/BossRat.png"),
     giantSlime: loadImage("src/assets/Bosses/BOSS_Slime.png"),
+    floorSlime: loadImage("src/assets/Bosses/FloorSlime.png"),
     mageRat: loadImage("src/assets/Enemies/MageRat.png"),
     frogSlime: enemyImages.frogSlime,
     mageOrb: enemyImages.mageOrb,
@@ -204,7 +205,51 @@ function draw() {
   
 }
 
-// Give every generated room one randomly selected enemy, placed on its open floor.
+// Select weighted enemy types and place room-sized packs with spacing between them.
+function chooseWeighted(entries) {
+  const totalWeight = entries.reduce((total, entry) => total + entry.weight, 0);
+  let selection = random(totalWeight);
+  for (const entry of entries) {
+    selection -= entry.weight;
+    if (selection < 0) return entry.value;
+  }
+  return entries[entries.length - 1].value;
+}
+
+function createWeightedEnemy(floorNumber) {
+  const layer = Math.max(1, floorNumber || 1);
+  const entries = [
+    { value: () => new Bat(enemyImages.bat), weight: 24 },
+    { value: () => new SlimeFrog(enemyImages.frog, enemyImages.frogSlime), weight: 22 },
+    { value: () => new Snake(enemyImages.snake), weight: 22 },
+    { value: () => new TackRat(enemyImages.tackRat, enemyImages.tackRatAttack), weight: 14 + layer * 3 },
+    { value: () => new MageRat(enemyImages.mageRat, enemyImages.mageOrb), weight: 10 + layer * 4 }
+  ];
+  return chooseWeighted(entries)();
+}
+
+function createEnemyPack(floorNumber, count, excludedPoints = [], factory = null) {
+  const enemies = [];
+  for (let i = 0; i < count; i++) {
+    const enemy = factory ? factory() : createWeightedEnemy(floorNumber);
+    let x = width / 2;
+    let y = height / 2;
+    let attempts = 0;
+    const minimumSpacing = count >= 12 ? 42 : 62;
+    do {
+      x = random(100, width - 100);
+      y = random(100, height - 100);
+      attempts++;
+    } while (attempts < 100 && (
+      enemies.some(other => Math.hypot(x - other.x, y - other.y) < minimumSpacing) ||
+      excludedPoints.some(point => Math.hypot(x - point.x, y - point.y) < point.radius)
+    ));
+    enemy.setPosition(x, y);
+    enemies.push(enemy);
+  }
+  return enemies;
+}
+
 function spawnEnemies() {
   for (const roomGen of dungeon.rooms) {
     if (roomGen === dungeon.rooms[0]) {
@@ -215,29 +260,35 @@ function spawnEnemies() {
     roomGen.goldPickups = [];
     if (roomGen.type === "boss") {
       if (roomGen.bossType === "horde") {
-        const hordeType = random(["rats", "creepy-crawlies", "slime-packed"]);
-        const hordeSize = hordeType === "creepy-crawlies" ? 15 : hordeType === "slime-packed" ? 12 : 10;
-        roomGen.enemies = Array.from({ length: hordeSize }, () => {
-          let enemy;
-          if (hordeType === "rats") {
-            enemy = random([
-              () => new MageRat(enemyImages.mageRat, enemyImages.mageOrb),
-              () => new TackRat(enemyImages.tackRat, enemyImages.tackRatAttack)
-            ])();
-          } else if (hordeType === "creepy-crawlies") {
-            enemy = random([() => new Snake(enemyImages.snake), () => new Bat(enemyImages.bat)])();
-          } else {
-            enemy = new SlimeFrog(enemyImages.frog, enemyImages.frogSlime);
-          }
-          enemy.setPosition(random(130, width - 130), random(130, height - 130));
-          return enemy;
-        });
+        const hordeType = chooseWeighted([
+          { value: "rats", weight: 40 },
+          { value: "creepy-crawlies", weight: 35 },
+          { value: "slime-packed", weight: 25 }
+        ]);
+        const layer = roomGen.floorNumber || 1;
+        const hordeSize = (hordeType === "creepy-crawlies" ? 13 : hordeType === "slime-packed" ? 9 : 8) + layer * 2;
+        const hordeFactory = hordeType === "rats"
+          ? () => chooseWeighted([
+            { value: () => new TackRat(enemyImages.tackRat, enemyImages.tackRatAttack), weight: 65 },
+            { value: () => new MageRat(enemyImages.mageRat, enemyImages.mageOrb), weight: 35 }
+          ])()
+          : hordeType === "creepy-crawlies"
+            ? () => chooseWeighted([
+              { value: () => new Snake(enemyImages.snake), weight: 70 },
+              { value: () => new Bat(enemyImages.bat), weight: 30 }
+            ])()
+            : () => new SlimeFrog(enemyImages.frog, enemyImages.frogSlime);
+        roomGen.enemies = createEnemyPack(layer, hordeSize, [], hordeFactory);
         continue;
       }
       const boss = createFloorBoss(roomGen);
       if (boss) {
         boss.setPosition(width / 2, height / 2);
-        roomGen.enemies = [boss];
+        const minions = createEnemyPack(roomGen.floorNumber, roomGen.floorNumber, [
+          { x: width / 2, y: height / 2, radius: 150 },
+          { x: width / 2, y: height - 120, radius: 95 }
+        ]);
+        roomGen.enemies = [boss, ...minions];
       }
       continue;
     }
@@ -254,23 +305,15 @@ function spawnEnemies() {
         true
       ));
     }
-    const enemy = createRandomEnemy(enemyImages);
-    let x;
-    let y;
-    let attempts = 0;
-    do {
-      x = random(105, width - 105);
-      y = random(105, height - 105);
-      attempts++;
-    } while (Math.hypot(x - character.x, y - character.y) < 130 && attempts < 100);
-    enemy.setPosition(x, y);
-    roomGen.enemies = [enemy];
+    // Ordinary rooms get a larger weighted pack on each successive floor.
+    const floorNumber = roomGen.floorNumber || 1;
+    roomGen.enemies = createEnemyPack(floorNumber, floorNumber + 1);
   }
 }
 
 function createFloorBoss(roomGen) {
   if (roomGen.bossType === "lightning-rat") return new LightningRatBoss(bossImages.lightningRat);
-  if (roomGen.bossType === "giant-slime") return new GiantSlimeBoss(bossImages.giantSlime);
+  if (roomGen.bossType === "giant-slime") return new GiantSlimeBoss(bossImages.giantSlime, bossImages.floorSlime);
   return null;
 }
 
@@ -297,7 +340,7 @@ function drawFloorLabel() {
 function updateCurrentRoomEnemies() {
   const currentRoom = character.currentRoom;
   const enemies = currentRoom.enemies || [];
-  for (const enemy of enemies) enemy.update(character);
+  for (const enemy of enemies) enemy.update(character, currentRoom);
   removeDefeatedEnemies(currentRoom);
 }
 
