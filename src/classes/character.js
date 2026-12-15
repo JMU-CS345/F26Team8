@@ -1043,7 +1043,8 @@ class Character {
         radius:8,
         img: this.items[3],
         frameCount:8,
-        frameDuration:80
+        frameDuration:80,
+        pierce: true
       }))
       console.log("Stick spawned:", this.projectiles[this.projectiles.length - 1]);
     }
