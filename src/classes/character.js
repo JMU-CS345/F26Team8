@@ -57,6 +57,8 @@ class Character {
     this.maceUsesLeft = 3;
     this.maceBroken = false;
     this.maceDamageAppliedThisSwing = false;
+    this.shieldUsesLeft = 5;
+    this.shieldBroken = false;
 
 
     // intentionally left blank
@@ -575,10 +577,15 @@ class Character {
     this.maceUsesLeft = 3;
     this.maceBroken = false;
     this.maceDamageAppliedThisSwing = false;
+    this.shieldUsesLeft = 5;
+    this.shieldBroken = false;
   }
 
   // Apply one point of damage. Returns true when this hit causes death.
   takeDamage(amount = 1, source = "contact") {
+    if (this.isItemShieldActive()) {
+      return false;
+    }
     if (!Number.isFinite(amount) || amount <= 0) return false;
 
     // Ice shield can block damage
@@ -820,7 +827,7 @@ class Character {
     }
     //item
     if (keyIsDown(55) && !this.itemInUse){
-      if (this.curItem === "mace" && this.maceBroken) {
+      if ((this.curItem === "mace" && this.maceBroken) || (this.curItem === "shield" && this.shieldBroken)) {
         return;
       }
       this.itemInUse = true;
@@ -835,6 +842,12 @@ class Character {
         if (this.maceUsesLeft <= 0) {
           this.maceUsesLeft = 0;
           this.maceBroken = true;
+        }
+      } else if (this.curItem === "shield") {
+        this.shieldUsesLeft--;
+        if (this.shieldUsesLeft <= 0) {
+          this.shieldUsesLeft = 0;
+          this.shieldBroken = true;
         }
       }
     }
@@ -1320,5 +1333,15 @@ class Character {
   heal(amount = 1) {
     if (!Number.isFinite(amount) || amount <= 0) return;
     this.health = Math.min(this.maxHealth, this.health + amount);
+  }
+
+  isItemShieldActive() {
+    return (
+      !this.dead &&
+      this.itemInUse &&
+      this.curItem === "shield" &&
+      this.currentItemFrame >= 0 &&
+      this.currentItemFrame <= 4
+    );
   }
 }
