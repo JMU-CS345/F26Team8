@@ -1032,7 +1032,7 @@ class GiantSlimeBoss extends Enemy {
     this.animations = {
       idle: [0, 1],
       rollStart: [0, 1, 2, 3],
-      rolling: [4, 5, 6, 7],
+      rolling: [4, 5, 6, 7, 4, 5],
       rollStop: [8, 9, 10, 11],
       windup: [0, 1],
       jump: [12, 13, 14, 15, 16, 17]
@@ -1040,11 +1040,11 @@ class GiantSlimeBoss extends Enemy {
     this.durations = {
       idle: [180, 180],
       rollStart: Array(4).fill(100),
-      rolling: Array(4).fill(60),
+      rolling: Array(6).fill(60),
       rollStop: Array(4).fill(60),
       windup: [180, 180],
-      // Read from BOSS_Slime.aseprite, including its 400ms landing frame.
-      jump: [100, 100, 100, 400, 100, 100]
+      // Slightly slowed from the source timing, retaining the long landing frame.
+      jump: [140, 140, 140, 500, 140, 140]
     };
     this.idleFrameRange = [0, 2];
     this.frameDuration = 180;
@@ -1053,14 +1053,14 @@ class GiantSlimeBoss extends Enemy {
     this.nextJumpAt = millis() + 900;
     this.hazards = [];
     this.jumpStartedAt = 0;
-    this.jumpDuration = 500;
+    this.jumpDuration = this.durations.jump.reduce((total, duration) => total + duration, 0);
     this.jumpFrom = null;
     this.jumpTo = null;
     this.jumpWindupUntil = 0;
     this.landingFlashUntil = 0;
     this.rollStartedAt = 0;
     this.rollStartDuration = 400;
-    this.rollTravelDuration = 240;
+    this.rollTravelDuration = 360;
     this.rollStopDuration = 240;
     this.jumpCount = 0;
     this.spawnedMinions = 0;
@@ -1165,10 +1165,9 @@ class GiantSlimeBoss extends Enemy {
         };
         this.setAnimationAction("windup");
         this.jumpWindupUntil = millis() + 500;
-        this.jumpDuration = 900;
       } else {
         this.jumpIsSlam = false;
-        const rollDistance = random(170, 260);
+        const rollDistance = random(230, 310);
         this.jumpTo = {
           x: constrain(this.x + dx / distance * rollDistance, 110, width - 110),
           y: constrain(this.y + dy / distance * rollDistance, 110, height - 110)
