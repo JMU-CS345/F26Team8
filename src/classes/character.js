@@ -82,6 +82,7 @@ class Character {
     this.lastDamageAt = -Infinity;
 
     this.hitEnemiesThisCast = new Map();
+    this.hitEnemiesThisItem = new Set();
 
     this.projectiles = [];
     this.spellSpawnedThisCast = false;
@@ -167,6 +168,17 @@ class Character {
         strokeWeight(2);
         rectMode(CORNERS);
         rect(spellBox.left, spellBox.top, spellBox.right, spellBox.bottom);
+        pop();
+      }
+
+      const itemBox = this.getItemHitbox();
+      if (itemBox) {
+        push();
+        noFill();
+        stroke(255, 140, 0);
+        strokeWeight(2);
+        rectMode(CORNERS);
+        rect(itemBox.left, itemBox.top, itemBox.right, itemBox.bottom);
         pop();
       }
     }
@@ -552,6 +564,7 @@ class Character {
     this.currentRoom = startingRoom;
     this.projectiles = [];
     this.hitEnemiesThisCast.clear();
+    this.hitEnemiesThisItem.clear();
     this.spellSpawnedThisCast = false;
     this.pillars = [];
     this.pendingPillars = [];
@@ -806,6 +819,7 @@ class Character {
       this.currentItemFrame = 0;
       this.lastItemFrameUpdate = millis();
       this.itemSpawn = false;
+      this.hitEnemiesThisItem.clear();
     }
 
     if (this.casting === true){
@@ -901,6 +915,29 @@ class Character {
     };
   }
 
+  getItemHitbox() {
+    if (!this.itemInUse || this.dead || this.curItem !== "sword") return null;
+    
+    if (this.currentItemFrame < 1 || this.currentItemFrame > 3) {
+      return null;
+    }
+
+    const offsetX = 23.5;
+    const offsetY = 2;
+    const w = 88.5;
+    const h = 97.5;
+
+    const centerX = this.x + offsetX * this.direction;
+    const centerY = this.y + offsetY;
+
+    return {
+      left: centerX - w / 2,
+      right: centerX + w / 2,
+      top: centerY - h / 2,
+      bottom: centerY + h / 2
+    };
+  }
+
   getSpellDamage() {
     switch (this.action) {
       case "Spell1": return 1;
@@ -917,6 +954,27 @@ class Character {
     if (!this.itemInUse || this.dead){
       return;
     }
+
+    const itemHitbox = this.getItemHitbox();
+    if (itemHitbox && this.currentRoom) {
+      const swordDamage = 1.5;
+      for (const enemy of this.currentRoom.enemies || []) {
+        if (enemy.health <= 0 || this.hitEnemiesThisCast.has(enemy)) continue;
+
+        const enemyBox = enemy.getHitbox();
+        const overlaps =
+          itemHitbox.left < enemyBox.right &&
+          itemHitbox.right > enemyBox.left &&
+          itemHitbox.top < enemyBox.bottom &&
+          itemHitbox.bottom > enemyBox.top;
+
+        if (overlaps) {
+          enemy.takeDamage(swordDamage);
+          this.hitEnemiesThisItem.add(enemy);
+        }
+      }
+    }
+
     if (this.curItem === "stick" && !this.itemSpawn){
       this.itemSpawn = true;
       this.projectiles.push(new Projectile({
@@ -947,6 +1005,7 @@ class Character {
         type: "frisbee"
       }))
     }
+
   }
 
   updateSpells() {
