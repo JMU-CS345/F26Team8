@@ -54,7 +54,11 @@ class Character {
     this.itemSpawn = false;
     this.potionInUse = false;
     this.frisbeeActive = false;
-
+    this.maceUsesLeft = 3;
+    this.maceBroken = false;
+    this.maceDamageAppliedThisSwing = false;
+    this.shieldUsesLeft = 5;
+    this.shieldBroken = false;
 
 
     // intentionally left blank
@@ -82,6 +86,7 @@ class Character {
     this.lastDamageAt = -Infinity;
 
     this.hitEnemiesThisCast = new Map();
+    this.hitEnemiesThisItem = new Set();
 
     this.projectiles = [];
     this.spellSpawnedThisCast = false;
@@ -167,6 +172,17 @@ class Character {
         strokeWeight(2);
         rectMode(CORNERS);
         rect(spellBox.left, spellBox.top, spellBox.right, spellBox.bottom);
+        pop();
+      }
+
+      const itemBox = this.getItemHitbox();
+      if (itemBox) {
+        push();
+        noFill();
+        stroke(255, 140, 0);
+        strokeWeight(2);
+        rectMode(CORNERS);
+        rect(itemBox.left, itemBox.top, itemBox.right, itemBox.bottom);
         pop();
       }
     }
@@ -552,15 +568,24 @@ class Character {
     this.currentRoom = startingRoom;
     this.projectiles = [];
     this.hitEnemiesThisCast.clear();
+    this.hitEnemiesThisItem.clear();
     this.spellSpawnedThisCast = false;
     this.pillars = [];
     this.pendingPillars = [];
     this.beams = [];
     this.flowers = [];
+    this.maceUsesLeft = 3;
+    this.maceBroken = false;
+    this.maceDamageAppliedThisSwing = false;
+    this.shieldUsesLeft = 5;
+    this.shieldBroken = false;
   }
 
   // Apply one point of damage. Returns true when this hit causes death.
   takeDamage(amount = 1, source = "contact") {
+    if (this.isItemShieldActive()) {
+      return false;
+    }
     if (!Number.isFinite(amount) || amount <= 0) return false;
 
     // Ice shield can block damage
@@ -815,10 +840,29 @@ class Character {
     }
     //item
     if (keyIsDown(55) && !this.itemInUse){
+      if ((this.curItem === "mace" && this.maceBroken) || (this.curItem === "shield" && this.shieldBroken)) {
+        return;
+      }
       this.itemInUse = true;
       this.currentItemFrame = 0;
       this.lastItemFrameUpdate = millis();
       this.itemSpawn = false;
+      this.hitEnemiesThisItem.clear();
+
+      if (this.curItem === "mace") {
+        this.maceDamageAppliedThisSwing = false;
+        this.maceUsesLeft--;
+        if (this.maceUsesLeft <= 0) {
+          this.maceUsesLeft = 0;
+          this.maceBroken = true;
+        }
+      } else if (this.curItem === "shield") {
+        this.shieldUsesLeft--;
+        if (this.shieldUsesLeft <= 0) {
+          this.shieldUsesLeft = 0;
+          this.shieldBroken = true;
+        }
+      }
     }
 
     if (this.casting === true){
@@ -914,6 +958,45 @@ class Character {
     };
   }
 
+  getItemHitbox() {
+    if (!this.itemInUse || this.dead) return null;
+
+    if (this.curItem === "mace") {
+      if (this.currentItemFrame < 2 || this.currentItemFrame > 6) {
+        return null;
+      }
+
+      const radius = 92; // Radial reach around the player
+      return {
+        left: this.x - radius,
+        right: this.x + radius,
+        top: this.y - radius,
+        bottom: this.y + radius
+      };
+    }
+
+    if (this.curItem !== "sword") return null;
+
+    if (this.currentItemFrame < 1 || this.currentItemFrame > 3) {
+      return null;
+    }
+
+    const offsetX = 23.5;
+    const offsetY = 2;
+    const w = 88.5;
+    const h = 97.5;
+
+    const centerX = this.x + offsetX * this.direction;
+    const centerY = this.y + offsetY;
+
+    return {
+      left: centerX - w / 2,
+      right: centerX + w / 2,
+      top: centerY - h / 2,
+      bottom: centerY + h / 2
+    };
+  }
+
   getSpellDamage() {
     switch (this.action) {
       case "Spell1": return 1;
@@ -930,6 +1013,39 @@ class Character {
     if (!this.itemInUse || this.dead){
       return;
     }
+
+    const itemHitbox = this.getItemHitbox();
+    if (itemHitbox && this.currentRoom) {
+      const isMace = this.curItem === "mace";
+      const itemDamage = isMace ? 2.5 : 1.5;
+      const maceRadius = 92;
+      
+      for (const enemy of this.currentRoom.enemies || []) {
+        if (enemy.health <= 0 || this.hitEnemiesThisCast.has(enemy)) continue;
+
+        const enemyBox = enemy.getHitbox();
+        const overlaps =
+          itemHitbox.left < enemyBox.right &&
+          itemHitbox.right > enemyBox.left &&
+          itemHitbox.top < enemyBox.bottom &&
+          itemHitbox.bottom > enemyBox.top;
+
+        if (!overlaps) continue;
+
+        if (isMace) {
+          const nearestX = constrain(this.x, enemyBox.left, enemyBox.right);
+          const nearestY = constrain(this.y, enemyBox.top, enemyBox.bottom);
+          if (Math.hypot(this.x - nearestX, this.y - nearestY) > maceRadius) {
+            continue;
+          }
+          enemy.applyKnockback(this.x, this.y, 110);
+        }
+
+        enemy.takeDamage(itemDamage);
+        this.hitEnemiesThisItem.add(enemy);
+      }
+    }
+
     if (this.curItem === "stick" && !this.itemSpawn){
       this.itemSpawn = true;
       this.projectiles.push(new Projectile({
@@ -940,7 +1056,8 @@ class Character {
         radius:8,
         img: this.items[3],
         frameCount:8,
-        frameDuration:80
+        frameDuration:80,
+        pierce: true
       }))
       console.log("Stick spawned:", this.projectiles[this.projectiles.length - 1]);
     }
@@ -960,6 +1077,7 @@ class Character {
         type: "frisbee"
       }))
     }
+
   }
 
   updateSpells() {
@@ -1229,5 +1347,15 @@ class Character {
   heal(amount = 1) {
     if (!Number.isFinite(amount) || amount <= 0) return;
     this.health = Math.min(this.maxHealth, this.health + amount);
+  }
+
+  isItemShieldActive() {
+    return (
+      !this.dead &&
+      this.itemInUse &&
+      this.curItem === "shield" &&
+      this.currentItemFrame >= 0 &&
+      this.currentItemFrame <= 4
+    );
   }
 }

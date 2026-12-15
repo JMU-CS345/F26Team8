@@ -1,6 +1,6 @@
 
 class Projectile {
-  constructor({ x, y, direction, speed = 10, damage = 1, radius = 16, img, frameCount = 5, frameDuration = 70, type = "normal", onHit = null }) {
+  constructor({ x, y, direction, speed = 10, damage = 1, radius = 16, img, frameCount = 5, frameDuration = 70, type = "normal", onHit = null, pierce = false }) {
     this.x = x;
     this.y = y;
     this.direction = direction;
@@ -15,7 +15,7 @@ class Projectile {
     this.lastFrameAt = millis();
     this.active = true;
     this.type = type;
-    // piercing projectiles
+    this.pierce = pierce;
     this.hitEnemies = new Set();
 
     // Just to ensure frisbees return to the player
@@ -80,8 +80,11 @@ class Projectile {
         if (typeof this.onHit === "function") {
           this.onHit(enemy);
         }
-        this.active = false;
-        break;
+        this.hitEnemies.add(enemy);
+        if (!this.pierce) {
+          this.active = false;
+          break;
+        }
       }
     }
   }
