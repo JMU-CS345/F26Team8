@@ -1362,7 +1362,7 @@ class ShopCatBoss extends Enemy {
         angle + spread, 2.1, 30, 3, millis() + i * 180));
     }
     this.effects.push(new ShopCatFireball(this.images.fireball, this.x, this.y,
-      angle, 3.2, 56, 9, millis() + 520));
+      angle, 3.2, 56, 9, millis() + 520, 6, 3));
   }
 
   iceCubeAttack(player) {
@@ -1392,8 +1392,9 @@ class ShopCatBoss extends Enemy {
       if (millis() >= this.modeEndsAt) {
         this.x = random(130, width - 130);
         this.y = random(130, height - 130);
-        this.hidden = true;
+        this.hidden = false;
         this.mode = "appearing";
+        this.invulnerable = true;
         this.playAnimation(this.images.appear, 6, 64, 74);
         this.modeEndsAt = millis() + 600;
       }
@@ -1470,7 +1471,8 @@ class ShopCatBoss extends Enemy {
 }
 
 class ShopCatFireball {
-  constructor(image, x, y, angle, speed, size, frameCount, startsAt) {
+  constructor(image, x, y, angle, speed, size, frameCount, startsAt,
+    loopStartFrame = 0, loopFrameCount = frameCount) {
     this.image = image;
     this.x = x;
     this.y = y;
@@ -1480,6 +1482,8 @@ class ShopCatFireball {
     this.size = size;
     this.frameCount = frameCount;
     this.startsAt = startsAt;
+    this.loopStartFrame = loopStartFrame;
+    this.loopFrameCount = loopFrameCount;
     this.createdAt = millis();
     this.radius = size * 0.35;
     this.finished = false;
@@ -1508,7 +1512,8 @@ class ShopCatFireball {
   display() {
     if (this.finished || millis() < this.startsAt) return;
     if (!this.image) return;
-    const frame = Math.floor((millis() - this.startsAt) / 100) % this.frameCount;
+    const frame = this.loopStartFrame +
+      Math.floor((millis() - this.startsAt) / 100) % this.loopFrameCount;
     push();
     imageMode(CENTER);
     image(this.image, this.x, this.y, this.size, this.size,
@@ -1621,7 +1626,13 @@ class ShopCatLightningStorm {
     // Catning.aseprite timing for frames 11-31.
     this.attackDurations = [80, 80, 80, 80, 45, 45,
       60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 80, 80];
-    this.followDuration = 800;
+    // The storm tracks the player while spawning, then locks in place through
+    // the idle-cloud warning frames so the player has time to escape.
+    this.followDuration = 6 * 80;
+    this.attackStartsAt = 10 * 80;
+    this.strikeWindup = 220;
+    this.damageRadius = 82;
+    this.damageCooldown = 900;
     this.attackDuration = this.attackDurations.reduce((sum, duration) => sum + duration, 0);
     this.dieDuration = 5 * 80;
     this.totalDuration = 6 * 80 + 4 * 80 + this.attackDuration + this.dieDuration;
@@ -1643,11 +1654,10 @@ class ShopCatLightningStorm {
       this.x = player.x;
       this.y = player.y;
     }
-    const attackElapsed = elapsed - this.followDuration;
-    const attackFrame = attackElapsed >= 0 ? this.attackFrameAt(attackElapsed) : -1;
-    if (attackElapsed >= 0 && attackElapsed < this.attackDuration &&
-        millis() - this.lastDamageAt >= 650 &&
-        Math.hypot(player.x - this.x, player.y - this.y) < 105) {
+    const attackElapsed = elapsed - this.attackStartsAt;
+    if (attackElapsed >= this.strikeWindup && attackElapsed < this.attackDuration &&
+        millis() - this.lastDamageAt >= this.damageCooldown &&
+        Math.hypot(player.x - this.x, player.y - this.y) < this.damageRadius) {
       this.lastDamageAt = millis();
       damagePlayer(1);
     }
@@ -1664,16 +1674,16 @@ class ShopCatLightningStorm {
       frame = Math.floor(elapsed / 80);
       const spawnFrame = Math.min(frame, 5);
       this.drawStrip(this.images.lightningSpawn, spawnFrame, this.x, this.y + 42);
-    } else if (elapsed < this.followDuration) {
+    } else if (elapsed < this.attackStartsAt) {
       image = this.images.lightningWait;
       frame = Math.floor((elapsed - 6 * 80) / 80);
-    } else if (elapsed < this.followDuration + this.attackDuration) {
-      const attackFrame = this.attackFrameAt(elapsed - this.followDuration);
+    } else if (elapsed < this.attackStartsAt + this.attackDuration) {
+      const attackFrame = this.attackFrameAt(elapsed - this.attackStartsAt);
       image = this.images.lightningLoop;
       frame = attackFrame % 9;
     } else if (elapsed < this.totalDuration) {
       image = this.images.lightningDie;
-      frame = Math.floor((elapsed - this.followDuration - this.attackDuration) / 80);
+      frame = Math.floor((elapsed - this.attackStartsAt - this.attackDuration) / 80);
     } else {
       this.finished = true;
       return;
