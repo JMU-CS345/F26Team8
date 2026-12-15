@@ -579,4 +579,3 @@ function startGame() {
   gameState = "game";
   introMusic.play().catch((err) => console.error("Audio failed:", err));
 }
-

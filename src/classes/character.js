@@ -645,7 +645,7 @@ class Character {
         break;
 
       case "up":
-        this.y = height - 35 - this.hitbox.offsetY - this.hitbox.height / 2;
+        this.y = height - 52 - this.hitbox.offsetY - this.hitbox.height / 2;
         break;
 
       case "down":
