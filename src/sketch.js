@@ -24,6 +24,7 @@ let roomData;
 let titleScreen;
 let gameState = "title";
 let enemyImages;
+let bossImages;
 let gold = 0;
 let experience = 0;
 let playerLevel = 1;
@@ -94,7 +95,17 @@ function preload() {
     tackRatAttack: loadImage("src/assets/Enemies/TackRat_attack.png"),
     mageRat: loadImage("src/assets/Enemies/MageRat.png"),
     frogSlime: loadImage("src/assets/Enemies/slimeball.png"),
-    mageOrb: loadImage("src/assets/Enemies/RatOrb.png"),
+    mageOrb: loadImage("src/assets/Enemies/RatOrb.png")
+  };
+  bossImages = {
+    lightningRat: loadImage("src/assets/Bosses/BossRat.png"),
+    lightningAttack: loadImage("src/assets/Bosses/Ning1.png"),
+    ratReappear: loadImage("src/assets/Bosses/Ning2.png"),
+    giantSlime: loadImage("src/assets/Bosses/BOSS_Slime.png"),
+    floorSlime: loadImage("src/assets/Bosses/FloorSlime.png"),
+    mageRat: loadImage("src/assets/Enemies/MageRat.png"),
+    frogSlime: enemyImages.frogSlime,
+    mageOrb: enemyImages.mageOrb,
   }; 
 
   spellbar = loadImage("src/assets/spellbar/Spell bar.png");
@@ -227,6 +238,9 @@ function draw() {
     transition.start("death");
   }
   // Draw temporary doorway indicators
+  room.drawDoors(character.currentRoom, hasLivingEnemies(character.currentRoom));
+  drawFloorLabel();
+
   if(!character.dead){
     room.drawDoors(character.currentRoom, hasLivingEnemies(character.currentRoom));
   }
@@ -248,6 +262,51 @@ function draw() {
 
 
 // Give every generated room one randomly selected enemy, placed on its open floor.
+// Select weighted enemy types and place room-sized packs with spacing between them.
+function chooseWeighted(entries) {
+  const totalWeight = entries.reduce((total, entry) => total + entry.weight, 0);
+  let selection = random(totalWeight);
+  for (const entry of entries) {
+    selection -= entry.weight;
+    if (selection < 0) return entry.value;
+  }
+  return entries[entries.length - 1].value;
+}
+
+function createWeightedEnemy(floorNumber) {
+  const layer = Math.max(1, floorNumber || 1);
+  const entries = [
+    { value: () => new Bat(enemyImages.bat), weight: 24 },
+    { value: () => new SlimeFrog(enemyImages.frog, enemyImages.frogSlime), weight: 22 },
+    { value: () => new Snake(enemyImages.snake), weight: 22 },
+    { value: () => new TackRat(enemyImages.tackRat, enemyImages.tackRatAttack), weight: 14 + layer * 3 },
+    { value: () => new MageRat(enemyImages.mageRat, enemyImages.mageOrb), weight: 10 + layer * 4 }
+  ];
+  return chooseWeighted(entries)();
+}
+
+function createEnemyPack(floorNumber, count, excludedPoints = [], factory = null) {
+  const enemies = [];
+  for (let i = 0; i < count; i++) {
+    const enemy = factory ? factory() : createWeightedEnemy(floorNumber);
+    let x = width / 2;
+    let y = height / 2;
+    let attempts = 0;
+    const minimumSpacing = count >= 12 ? 42 : 62;
+    do {
+      x = random(100, width - 100);
+      y = random(100, height - 100);
+      attempts++;
+    } while (attempts < 100 && (
+      enemies.some(other => Math.hypot(x - other.x, y - other.y) < minimumSpacing) ||
+      excludedPoints.some(point => Math.hypot(x - point.x, y - point.y) < point.radius)
+    ));
+    enemy.setPosition(x, y);
+    enemies.push(enemy);
+  }
+  return enemies;
+}
+
 function spawnEnemies() {
   for (const roomGen of dungeon.rooms) {
     if (roomGen === dungeon.rooms[0]) {
@@ -256,6 +315,44 @@ function spawnEnemies() {
       continue;
     }
     roomGen.goldPickups = [];
+    if (roomGen.type === "boss") {
+      if (roomGen.bossType === "horde") {
+        const hordeType = chooseWeighted([
+          { value: "rats", weight: 40 },
+          { value: "creepy-crawlies", weight: 35 },
+          { value: "slime-packed", weight: 25 }
+        ]);
+        const layer = roomGen.floorNumber || 1;
+        const hordeSize = (hordeType === "creepy-crawlies" ? 13 : hordeType === "slime-packed" ? 9 : 8) + layer * 2;
+        const hordeFactory = hordeType === "rats"
+          ? () => chooseWeighted([
+            { value: () => new TackRat(enemyImages.tackRat, enemyImages.tackRatAttack), weight: 65 },
+            { value: () => new MageRat(enemyImages.mageRat, enemyImages.mageOrb), weight: 35 }
+          ])()
+          : hordeType === "creepy-crawlies"
+            ? () => chooseWeighted([
+              { value: () => new Snake(enemyImages.snake), weight: 70 },
+              { value: () => new Bat(enemyImages.bat), weight: 30 }
+            ])()
+            : () => new SlimeFrog(enemyImages.frog, enemyImages.frogSlime);
+        roomGen.enemies = createEnemyPack(layer, hordeSize, [], hordeFactory);
+        continue;
+      }
+      const boss = createFloorBoss(roomGen);
+      if (boss) {
+        boss.setPosition(width / 2, height / 2);
+        const scriptedMinions = [];
+        if (roomGen.bossType === "lightning-rat") {
+          const firstMageRat = new MageRat(enemyImages.mageRat, enemyImages.mageOrb);
+          const secondMageRat = new MageRat(enemyImages.mageRat, enemyImages.mageOrb);
+          firstMageRat.setPosition(width / 2 - 220, height / 2 - 100);
+          secondMageRat.setPosition(width / 2 + 220, height / 2 - 100);
+          scriptedMinions.push(firstMageRat, secondMageRat);
+        }
+        roomGen.enemies = [boss, ...scriptedMinions];
+      }
+      continue;
+    }
     if (roomGen.type === "treasure") {
       roomGen.goldPickups.push(new GoldPickup(
         random(320, 420),
@@ -269,24 +366,44 @@ function spawnEnemies() {
         true
       ));
     }
-    const enemy = createRandomEnemy(enemyImages);
-    let x;
-    let y;
-    let attempts = 0;
-    do {
-      x = random(105, width - 105);
-      y = random(105, height - 105);
-      attempts++;
-    } while (Math.hypot(x - character.x, y - character.y) < 130 && attempts < 100);
-    enemy.setPosition(x, y);
-    roomGen.enemies = [enemy];
+    // Ordinary rooms get a larger weighted pack on each successive floor.
+    const floorNumber = roomGen.floorNumber || 1;
+    roomGen.enemies = createEnemyPack(floorNumber, floorNumber + 1);
   }
+}
+
+function createFloorBoss(roomGen) {
+  if (roomGen.bossType === "lightning-rat") {
+    return new LightningRatBoss(bossImages.lightningRat, bossImages.lightningAttack, bossImages.ratReappear);
+  }
+  if (roomGen.bossType === "giant-slime") return new GiantSlimeBoss(bossImages.giantSlime, bossImages.floorSlime);
+  return null;
+}
+
+function drawFloorLabel() {
+  const currentRoom = character.currentRoom;
+  if (currentRoom?.type !== "boss") return;
+  const bossName = {
+    "lightning-rat": "Lightning Rat",
+    "giant-slime": "Giant Slime",
+    horde: "Enemy Horde"
+  }[currentRoom.bossType];
+  push();
+  noStroke();
+  fill(20, 20, 30, 190);
+  rectMode(CORNER);
+  rect(720, 18, 220, 32, 8);
+  fill(255);
+  textAlign(CENTER, CENTER);
+  textSize(16);
+  text(`Floor ${currentRoom.floorNumber}: ${bossName}`, 830, 34);
+  pop();
 }
 
 function updateCurrentRoomEnemies() {
   const currentRoom = character.currentRoom;
   const enemies = currentRoom.enemies || [];
-  for (const enemy of enemies) enemy.update(character);
+  for (const enemy of enemies) enemy.update(character, currentRoom);
   removeDefeatedEnemies(currentRoom);
 }
 
@@ -351,7 +468,9 @@ function damageEnemiesInCurrentRoom(spellHitbox, amount = 1) {
 
 function damageAllEnemiesInCurrentRoom(amount = 1) {
   const enemies = character.currentRoom.enemies || [];
-  for (const enemy of enemies) enemy.takeDamage(amount);
+  for (const enemy of enemies) {
+    enemy.takeDamage(amount);
+  }
   removeDefeatedEnemies(character.currentRoom);
 }
 
@@ -511,6 +630,20 @@ function damagePlayer(amount = 1, source = "contact") {
   }
 }
 
+function teleportToCurrentFloorBoss() {
+  const floorNumber = character.currentRoom?.floorNumber ?? 1;
+  const bossRoom = dungeon.rooms.find(candidate =>
+    candidate.type === "boss" && candidate.floorNumber === floorNumber
+  );
+  if (!bossRoom) return;
+
+  character.currentRoom = bossRoom;
+  character.x = width / 2;
+  character.y = height - 120;
+  character.projectiles = [];
+  character.hitEnemiesThisCast.clear();
+}
+
 
 function keyPressed() {
   if (gameState === "title") {
@@ -549,6 +682,10 @@ function keyPressed() {
     }
   }
 
+  if ((key === "b" || key === "B") && !isSelectingClass) {
+    teleportToCurrentFloorBoss();
+  }
+
   // Class selection buttons (Q, E, F)
   if (isSelectingClass) {
     if (key === "q" || key === "Q") {
@@ -566,6 +703,10 @@ function keyPressed() {
       character.setClassStats();
       isSelectingClass = false;
     }
+  }
+
+  if ((key === "e" || key === "E") && !isSelectingClass) {
+    character.tryEnterHatch();
   }
 }
 
