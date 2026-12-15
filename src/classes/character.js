@@ -1388,6 +1388,7 @@ class Character {
       }
     }
     return false;
+  }
   isItemShieldActive() {
     return (
       !this.dead &&
