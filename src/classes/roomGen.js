@@ -8,6 +8,8 @@ class RoomGen {
     this.type = type;
     this.floorNumber = null;
     this.bossType = null;
+    this.dungeonId = null;
+    this.roomVariant = null;
     this.nextFloorRoom = null;
     this.enemies = [];
     this.goldPickups = [];

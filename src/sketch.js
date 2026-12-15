@@ -101,6 +101,24 @@ function preload() {
     mageRat: loadImage("src/assets/Enemies/MageRat.png"),
     frogSlime: enemyImages.frogSlime,
     mageOrb: enemyImages.mageOrb,
+    shopCat: {
+      idle: loadImage("src/assets/Bosses/spells/CattyIdle.png"),
+      appear: loadImage("src/assets/Bosses/spells/CattyAppear.png"),
+      vanish: loadImage("src/assets/Bosses/spells/CattyVanish.png"),
+      castIce: loadImage("src/assets/Bosses/spells/CattyIceAttack.png"),
+      castGrass: loadImage("src/assets/Bosses/spells/CattyGrassAttack.png"),
+      castFire: loadImage("src/assets/Bosses/spells/CattyFireAttack.png"),
+      castLightning: loadImage("src/assets/Bosses/spells/CattyNingAttack.png"),
+      fireball: loadImage("src/assets/Bosses/spells/CattyFire.png"),
+      smallFire: loadImage("src/assets/Bosses/spells/CattySmallFire.png"),
+      iceCube: loadImage("src/assets/Bosses/spells/CattyIce.png"),
+      vine: loadImage("src/assets/Bosses/spells/CattyGrass.png"),
+      lightningStart: loadImage("src/assets/Bosses/spells/Catningstart.png"),
+      lightningSpawn: loadImage("src/assets/Bosses/spells/Catningspawn.png"),
+      lightningWait: loadImage("src/assets/Bosses/spells/Catningwait.png"),
+      lightningLoop: loadImage("src/assets/Bosses/spells/catnintloop.png"),
+      lightningDie: loadImage("src/assets/Bosses/spells/catningdie.png")
+    }
   }; 
 
   deathTrans = loadImage("src/assets/deathTrans.png");
@@ -269,7 +287,7 @@ function createEnemyPack(floorNumber, count, excludedPoints = [], factory = null
 
 function spawnEnemies() {
   for (const roomGen of dungeon.rooms) {
-    if (roomGen === dungeon.rooms[0]) {
+    if (roomGen.type === "starting") {
       roomGen.enemies = [];
       roomGen.goldPickups = [];
       continue;
@@ -313,6 +331,12 @@ function spawnEnemies() {
       }
       continue;
     }
+    if (roomGen.type === "final-boss") {
+      const boss = new ShopCatBoss(bossImages.shopCat);
+      boss.setPosition(width / 2, height / 2);
+      roomGen.enemies = [boss];
+      continue;
+    }
     if (roomGen.type === "treasure") {
       roomGen.goldPickups.push(new GoldPickup(
         random(320, 420),
@@ -342,6 +366,19 @@ function createFloorBoss(roomGen) {
 
 function drawFloorLabel() {
   const currentRoom = character.currentRoom;
+  if (currentRoom?.type === "final-boss") {
+    push();
+    noStroke();
+    fill(20, 20, 30, 190);
+    rectMode(CORNER);
+    rect(720, 18, 220, 32, 8);
+    fill(255);
+    textAlign(CENTER, CENTER);
+    textSize(16);
+    text("Final Boss: Shop Cat", 830, 34);
+    pop();
+    return;
+  }
   if (currentRoom?.type !== "boss") return;
   const bossName = {
     "lightning-rat": "Lightning Rat",
@@ -535,6 +572,16 @@ function teleportToCurrentFloorBoss() {
   character.hitEnemiesThisCast.clear();
 }
 
+function teleportToFinalBossArena() {
+  const finalRoom = dungeon.rooms.find(candidate => candidate.type === "final-boss");
+  if (!finalRoom) return;
+  character.currentRoom = finalRoom;
+  character.x = width / 2;
+  character.y = height - 120;
+  character.projectiles = [];
+  character.hitEnemiesThisCast.clear();
+}
+
 
 function keyPressed() {
   if (gameState === "title") {
@@ -575,6 +622,9 @@ function keyPressed() {
 
   if ((key === "b" || key === "B") && !isSelectingClass) {
     teleportToCurrentFloorBoss();
+  }
+  if ((key === "v" || key === "V") && !isSelectingClass && !character.dead) {
+    teleportToFinalBossArena();
   }
 
   // Class selection buttons (Q, E, F)

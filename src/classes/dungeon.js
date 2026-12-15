@@ -2,6 +2,10 @@
 const GRID_SPACING = 110;
 
 const BOSS_FLOORS = 3;
+const FINAL_BOSS_DUNGEON = {
+  id: "shop-cat-sanctum",
+  roomVariant: "shop-cat-arena"
+};
 
 class Dungeon {
   constructor() {
@@ -84,8 +88,7 @@ class Dungeon {
       // Floors are separate room networks connected by boss hatches. Each
       // network has a randomized number of ordinary rooms before its boss.
       const floorOriginX = (floorNumber - 1) * 100;
-      const floorEntry = new RoomGen(floorOriginX, 0,
-        floorNumber === 1 ? "starting" : "normal");
+      const floorEntry = new RoomGen(floorOriginX, 0, "starting");
       floorEntry.floorNumber = floorNumber;
       this.rooms.push(floorEntry);
       if (previousBossRoom) previousBossRoom.nextFloorRoom = floorEntry;
@@ -115,6 +118,14 @@ class Dungeon {
       bossRoom.bossType = bossTypes[floorNumber - 1];
       previousBossRoom = bossRoom;
     }
+
+    // The final boss arena is isolated from the hatch progression and is
+    // entered through its dedicated test keybind for now.
+    this.finalBossRoom = new RoomGen(1000, 0, "final-boss");
+    this.finalBossRoom.floorNumber = BOSS_FLOORS + 1;
+    this.finalBossRoom.dungeonId = FINAL_BOSS_DUNGEON.id;
+    this.finalBossRoom.roomVariant = FINAL_BOSS_DUNGEON.roomVariant;
+    this.rooms.push(this.finalBossRoom);
   }
 
   // Find a room connected in the requested direction
