@@ -38,6 +38,13 @@ class Enemy {
     this.lastContactDamageAt = -Infinity;
     this.hitbox = { width: size * 0.55, height: size * 0.5 };
     this.showHitbox = false;
+    this.frozenUntil = 0;
+    this.slowedUntil = 0;
+    this.slowMultiplier = 1;
+    this.poisonedUntil = 0;
+    this.nextPoisonTickAt = 0;
+    this.poisonTickInterval = 1000; 
+    this.poisonTickDamage = 1;
   }
 
   setPosition(x, y) {
@@ -46,6 +53,8 @@ class Enemy {
   }
 
   update(player) {
+    this.updatePoison();
+    if (this.isFrozen()) return;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const distance = Math.hypot(dx, dy);
@@ -76,6 +85,10 @@ class Enemy {
     //if (millis() - this.lastFrameAt < this.frameDuration) return;
     const animation = this.animations[this.action];
     const durations = this.durations[this.action];
+
+    // Custom enemies may not define every action in the shared animation
+    // table. Keep a missing animation from stopping the whole draw loop.
+    if (!animation?.length || !durations?.length) return;
 
 
     if (this.action != this.prevAction){
@@ -117,8 +130,9 @@ class Enemy {
   // Ground enemies stay inside the room walls. Rooms currently have no
   // interior obstacles; this also gives future obstacle collision a clear hook.
   move(dx, dy, speed) {
-    this.x = constrain(this.x + dx * speed, 66, width - 66);
-    this.y = constrain(this.y + dy * speed, 66, height - 66);
+    const activeSpeed = this.isSlowed() ? speed * this.slowMultiplier : speed;
+    this.x = constrain(this.x + dx * activeSpeed, 66, width - 66);
+    this.y = constrain(this.y + dy * activeSpeed, 66, height - 66);
   }
 
   // shockingly works
@@ -138,8 +152,14 @@ class Enemy {
     imageMode(CENTER);
     translate(this.x, this.y);
     scale(this.direction, 1);
+    if (this.isFrozen()) {
+      tint(130, 215, 255);
+    } else if (this.isPoisoned()) {
+      tint(120, 240, 130);
+    } else if (this.isSlowed()) {
+      tint(180, 230, 255);
+    }
   
-
     const offsetX = animation.offsetX === undefined ? 0 : animation.offsetX;
     const offsetY = animation.offsetY === undefined ? 0 : animation.offsetY;
     const drawWidth = animation.drawWidth || this.size;
@@ -151,6 +171,7 @@ class Enemy {
     }
     image(animation.image, offsetX, offsetY, drawWidth, drawHeight,
       animation.frame * animation.frameWidth, 0, animation.frameWidth, animation.frameHeight);
+    noTint();
 
     noTint();
 
@@ -190,6 +211,58 @@ class Enemy {
     this.health = Math.max(0, this.health - amount);
     this.hitFlash = millis() + 130;
     return this.health === 0;
+  }
+
+  freeze(durationMs = 2500) {
+    this.frozenUntil = Math.max(this.frozenUntil, millis() + durationMs);
+  }
+
+  isFrozen() {
+    return millis() < this.frozenUntil;
+  }
+
+  applySlow(durationMs = 3000, multiplier = 0.45) {
+    this.slowedUntil = Math.max(this.slowedUntil, millis() + durationMs);
+    this.slowMultiplier = multiplier;
+  }
+
+  isSlowed() {
+    return millis() < this.slowedUntil;
+  }
+
+  applyKnockback(sourceX, sourceY, force = 65) {
+    const dx = this.x - sourceX;
+    const dy = this.y - sourceY;
+    const dist = Math.hypot(dx, dy);
+
+    const dirX = dist > 0 ? dx / dist : 1;
+    const dirY = dist > 0 ? dy / dist : 0;
+
+    const margin = this.type === "bat" ? 36 : 66;
+    this.x = constrain(this.x + dirX * force, margin, width - margin);
+    this.y = constrain(this.y + dirY * force, margin, height - margin);
+  }
+
+  applyPoison(durationMs = 3500, tickDamage = 1, tickInterval = 1000) {
+    const now = millis();
+    if (!this.isPoisoned()) {
+      this.nextPoisonTickAt = now + tickInterval;
+    }
+    this.poisonedUntil = Math.max(this.poisonedUntil, now + durationMs);
+    this.poisonTickDamage = tickDamage;
+    this.poisonTickInterval = tickInterval;
+  }
+
+  isPoisoned() {
+    return millis() < this.poisonedUntil;
+  }
+
+  updatePoison() {
+    if (!this.isPoisoned() || this.health <= 0) return;
+    if (millis() >= this.nextPoisonTickAt) {
+      this.takeDamage(this.poisonTickDamage);
+      this.nextPoisonTickAt += this.poisonTickInterval;
+    }
   }
 }
 
@@ -515,6 +588,8 @@ class TackRat extends Enemy {
   }
 
   update(player) {
+    this.updatePoison();
+    if (this.isFrozen()) return;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const distance = Math.hypot(dx, dy);
@@ -622,11 +697,14 @@ class MageProjectile {
     }
 
     const box = player.getHitbox();
-    const nearestX = constrain(this.x, box.left, box.right);
-    const nearestY = constrain(this.y, box.top, box.bottom);
+    const shieldPadding = player.isIceShieldActive() ? 6 : 0;
+    const nearestX = constrain(this.x, box.left - shieldPadding, box.right + shieldPadding);
+    const nearestY = constrain(this.y, box.top - shieldPadding, box.bottom + shieldPadding);
     if (Math.hypot(this.x - nearestX, this.y - nearestY) <= this.radius) {
       this.destroyed = true;
-      damagePlayer(1);
+      if (!player.isIceShieldActive()) {
+        damagePlayer(1, "projectile");
+      }
     }
     this.updateAnimation();
   }
@@ -639,7 +717,7 @@ class MageProjectile {
     }
   }
   display() {
-    if (this.destroyed) return;
+    if (this.destroyed || !this.image) return;
     push();
     imageMode(CENTER);
     image(this.image, this.x, this.y, 26, 26, this.frame * 26, 0, 26, 26);
@@ -695,7 +773,7 @@ class SlimeProjectile {
   }
 
   display() {
-    if (this.destroyed) return;
+    if (this.destroyed || !this.image) return;
 
     push();
     imageMode(CENTER);
@@ -737,6 +815,10 @@ class MageRat extends Enemy {
   }
 
   update(player) {
+    this.updatePoison();
+    for (const projectile of this.projectiles) projectile.update(player);
+    this.projectiles = this.projectiles.filter(projectile => !projectile.destroyed);
+    if (this.isFrozen()) return;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const distance = Math.hypot(dx, dy);
@@ -817,6 +899,410 @@ class MageRat extends Enemy {
   display() {
     super.display();
     for (const projectile of this.projectiles) projectile.display();
+  }
+}
+
+// Miniboss 1: a stationary caster that teleports between casts and strikes
+// the player's position after a short, visible warning.
+class LightningRatBoss extends Enemy {
+  constructor(image, lightningImage, reappearImage) {
+    super({ type: "lightning-rat", image, frameWidth: 64, frameHeight: 64,
+      frameCount: 12, size: 112, speed: 0, health: 30, experienceReward: 50 });
+    this.animations = {
+      idle: [0, 1, 2, 3, 4, 5],
+      cast: [6, 7, 8, 9, 10],
+      teleport: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    };
+    this.durations = {
+      idle: Array(6).fill(100),
+      cast: Array(5).fill(100),
+      teleport: [100, 100, 100, 100, 50, 50, 50, 50, 50, 50]
+    };
+    this.hold = ["teleport"];
+    this.hitbox = { width: 52, height: 48 };
+    this.lightningImage = lightningImage;
+    this.reappearImage = reappearImage;
+    this.effects = [];
+    this.lightningTargets = [];
+    this.mode = "idle";
+    this.modeEndsAt = 0;
+    this.hidden = false;
+    this.reappearing = false;
+    this.hittable = true;
+    this.nextAttackAt = millis() + 1400;
+    this.nextTeleportAt = millis() + 6500;
+  }
+
+  setAnimationAction(action) {
+    this.action = action;
+    this.prevAction = action;
+    this.currentFrame = 0;
+    this.frame = this.animations[action][0];
+    this.lastFrameUpdate = millis();
+  }
+
+  chooseLightningTargets(player) {
+    const pattern = floor(random(3));
+    if (pattern === 0) return [{ x: player.x, y: player.y }];
+    if (pattern === 1) {
+      return [
+        { x: player.x, y: player.y },
+        { x: player.x - 105, y: player.y },
+        { x: player.x + 105, y: player.y },
+        { x: player.x, y: player.y - 105 },
+        { x: player.x, y: player.y + 105 }
+      ].map(target => ({
+        x: constrain(target.x, 75, width - 75),
+        y: constrain(target.y, 75, height - 75)
+      }));
+    }
+    return Array.from({ length: 3 }, () => ({
+      x: random(90, width - 90),
+      y: random(90, height - 90)
+    }));
+  }
+
+  update(player) {
+    this.effects = this.effects.filter(effect => {
+      effect.update(player);
+      if (effect.kind === "reappear") {
+        // Ning2's nineteenth frame is the first frame where the rat is fully
+        // back on screen. Enable damage and collision on that exact frame.
+        this.hittable = effect.frame >= 18;
+        this.reappearing = !effect.finished;
+        if (effect.finished) this.hidden = false;
+      }
+      return !effect.finished;
+    });
+
+    if (this.mode === "casting") {
+      if (millis() >= this.modeEndsAt) {
+        for (const target of this.lightningTargets) {
+          this.effects.push(new BossSpriteEffect(this.lightningImage, target.x, target.y, {
+            kind: "lightning",
+            durations: [80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
+              80, 80, 45, 45, 60, 60, 60, 60, 60, 60, 80, 80],
+            damageAt: 1120,
+            damageRadius: 68,
+            size: 132
+          }));
+        }
+        this.lightningTargets = [];
+        this.mode = "idle";
+        this.setAnimationAction("idle");
+        this.nextAttackAt = millis() + random(2200, 3000);
+      } else {
+        this.updateAnimation();
+      }
+      this.tryContactDamage(player);
+      return;
+    }
+
+    if (this.mode === "vanishing") {
+      this.updateAnimation();
+      if (millis() >= this.modeEndsAt) {
+        this.x = random(130, width - 130);
+        this.y = random(130, height - 130);
+        this.mode = "idle";
+        this.hidden = true;
+        this.reappearing = true;
+        this.setAnimationAction("idle");
+        this.effects.push(new BossSpriteEffect(this.reappearImage, this.x, this.y, {
+          kind: "reappear",
+          durations: [80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
+            80, 80, 45, 45, 60, 60, 60, 60, 60, 60, 80, 80],
+          size: this.size
+        }));
+        this.nextTeleportAt = millis() + random(6500, 8500);
+        this.nextAttackAt = millis() + 2500;
+      }
+      this.tryContactDamage(player);
+      return;
+    }
+
+    if (this.hidden || this.reappearing) return;
+    if (millis() >= this.nextTeleportAt) {
+      this.mode = "vanishing";
+      this.hittable = false;
+      this.setAnimationAction("teleport");
+      this.modeEndsAt = millis() + this.durations.teleport.reduce((sum, duration) => sum + duration, 0);
+      return;
+    }
+    if (millis() >= this.nextAttackAt) {
+      this.mode = "casting";
+      this.lightningTargets = this.chooseLightningTargets(player);
+      this.setAnimationAction("cast");
+      this.modeEndsAt = millis() + this.durations.cast.reduce((sum, duration) => sum + duration, 0);
+      return;
+    }
+    this.updateAnimation();
+    this.tryContactDamage(player);
+  }
+
+  display() {
+    if (!this.hidden && !this.reappearing) super.display();
+    for (const effect of this.effects) effect.display();
+  }
+
+  getHitbox() {
+    if (!this.hittable) {
+      return { left: this.x, right: this.x, top: this.y, bottom: this.y };
+    }
+    return super.getHitbox();
+  }
+}
+
+class BossSpriteEffect {
+  constructor(image, x, y, { kind, durations, damageAt = Infinity, damageRadius = 0, size }) {
+    this.image = image;
+    this.x = x;
+    this.y = y;
+    this.kind = kind;
+    this.durations = durations;
+    this.totalDuration = durations.reduce((total, duration) => total + duration, 0);
+    this.damageAt = damageAt;
+    this.damageRadius = damageRadius;
+    this.size = size;
+    this.startedAt = millis();
+    this.frame = 0;
+    this.finished = false;
+    this.damageApplied = false;
+  }
+
+  update(player) {
+    const elapsed = millis() - this.startedAt;
+    if (this.damageAt !== Infinity && !this.damageApplied && elapsed >= this.damageAt) {
+      this.damageApplied = true;
+      if (Math.hypot(player.x - this.x, player.y - this.y) <= this.damageRadius) damagePlayer(1);
+    }
+
+    if (elapsed >= this.totalDuration) {
+      this.frame = this.durations.length - 1;
+      this.finished = true;
+      return;
+    }
+
+    let remaining = elapsed;
+    this.frame = 0;
+    while (this.frame < this.durations.length - 1 && remaining >= this.durations[this.frame]) {
+      remaining -= this.durations[this.frame];
+      this.frame++;
+    }
+  }
+
+  display() {
+    if (!this.image) return;
+    push();
+    imageMode(CENTER);
+    image(this.image, this.x, this.y, this.size, this.size * 86 / 64,
+      this.frame * 64, 0, 64, 86);
+    pop();
+  }
+}
+
+// Miniboss 2: leaps toward the player and briefly leaves a damaging slime
+// patch at each landing point.
+class GiantSlimeBoss extends Enemy {
+  constructor(image, hazardImage) {
+    // The source sheet is 18 frames wide, with 128x96 pixel frames.
+    super({ type: "giant-slime", image, frameWidth: 128, frameHeight: 96,
+      frameCount: 18, size: 164, speed: 0, health: 38, experienceReward: 60 });
+    this.animations = {
+      idle: [0, 1],
+      rollStart: [0, 1, 2, 3],
+      rolling: [4, 5, 6, 7, 4, 5],
+      rollStop: [8, 9, 10, 11],
+      windup: [0, 1],
+      jump: [12, 13, 14, 15, 16, 17]
+    };
+    this.durations = {
+      idle: [180, 180],
+      rollStart: Array(4).fill(100),
+      rolling: Array(6).fill(60),
+      rollStop: Array(4).fill(60),
+      windup: [180, 180],
+      // Slightly slowed from the source timing, retaining the long landing frame.
+      jump: [140, 140, 140, 500, 140, 140]
+    };
+    this.idleFrameRange = [0, 2];
+    this.frameDuration = 180;
+    this.hitbox = { width: 96, height: 75 };
+    this.hazardImage = hazardImage;
+    this.nextJumpAt = millis() + 900;
+    this.hazards = [];
+    this.jumpStartedAt = 0;
+    this.jumpDuration = this.durations.jump.reduce((total, duration) => total + duration, 0);
+    this.jumpFrom = null;
+    this.jumpTo = null;
+    this.jumpWindupUntil = 0;
+    this.landingFlashUntil = 0;
+    this.rollStartedAt = 0;
+    this.rollStartDuration = 400;
+    this.rollTravelDuration = 360;
+    this.rollStopDuration = 240;
+    this.jumpCount = 0;
+    this.spawnedMinions = 0;
+  }
+
+  setAnimationAction(action) {
+    this.action = action;
+    this.prevAction = action;
+    this.currentFrame = 0;
+    this.frame = this.animations[action][0];
+    this.lastFrameUpdate = millis();
+  }
+
+  update(player, room) {
+    this.hazards = this.hazards.filter(hazard => hazard.expiresAt > millis());
+    for (const hazard of this.hazards) {
+      if (Math.hypot(player.x - hazard.x, player.y - hazard.y) < hazard.radius + 12 &&
+          millis() - hazard.lastHitAt > 750) {
+        hazard.lastHitAt = millis();
+        damagePlayer(1);
+      }
+    }
+
+    if (this.action === "windup") {
+      this.updateAnimation();
+      if (millis() >= this.jumpWindupUntil) {
+        this.setAnimationAction("jump");
+        this.jumpStartedAt = millis();
+      }
+      this.tryContactDamage(player);
+      return;
+    }
+
+    if (["rollStart", "rolling", "rollStop"].includes(this.action)) {
+      const elapsed = millis() - this.rollStartedAt;
+      const rollDuration = this.rollStartDuration + this.rollTravelDuration + this.rollStopDuration;
+      if (elapsed >= rollDuration) {
+        this.setAnimationAction("idle");
+        this.nextJumpAt = millis() + random(950, 1500);
+        this.hazards.push({ x: this.x, y: this.y, radius: 48,
+          expiresAt: millis() + 7000, lastHitAt: -Infinity });
+
+        const minionLimit = 2 + (room?.floorNumber || 1);
+        if (room && this.jumpCount % 2 === 0 && this.spawnedMinions < minionLimit) {
+          const minion = new SlimeFrog(enemyImages.frog, enemyImages.frogSlime);
+          minion.setPosition(
+            constrain(this.x + random(-90, 90), 100, width - 100),
+            constrain(this.y + random(-90, 90), 100, height - 100)
+          );
+          room.enemies.push(minion);
+          this.spawnedMinions++;
+        }
+        this.tryContactDamage(player);
+        return;
+      }
+
+      const stage = elapsed < this.rollStartDuration
+        ? "rollStart"
+        : elapsed < this.rollStartDuration + this.rollTravelDuration
+          ? "rolling"
+          : "rollStop";
+      if (stage !== this.action) this.setAnimationAction(stage);
+      if (elapsed >= this.rollStartDuration) {
+        const travelProgress = constrain(
+          (elapsed - this.rollStartDuration) / this.rollTravelDuration, 0, 1
+        );
+        this.x = this.jumpFrom.x + (this.jumpTo.x - this.jumpFrom.x) * travelProgress;
+        this.y = this.jumpFrom.y + (this.jumpTo.y - this.jumpFrom.y) * travelProgress;
+      }
+      this.updateAnimation();
+      this.tryContactDamage(player);
+      return;
+    }
+
+    if (this.action === "jump") {
+      const progress = constrain((millis() - this.jumpStartedAt) / this.jumpDuration, 0, 1);
+      this.x = this.jumpFrom.x + (this.jumpTo.x - this.jumpFrom.x) * progress;
+      this.y = this.jumpFrom.y + (this.jumpTo.y - this.jumpFrom.y) * progress;
+      this.updateAnimation();
+
+      if (progress >= 1) {
+        this.setAnimationAction("idle");
+        this.nextJumpAt = millis() + random(950, 1500);
+        this.landingFlashUntil = millis() + 280;
+        if (Math.hypot(player.x - this.x, player.y - this.y) < 105) damagePlayer(1);
+      }
+      this.tryContactDamage(player);
+      return;
+    }
+
+    this.updateAnimation();
+    if (millis() >= this.nextJumpAt) {
+      const dx = player.x - this.x;
+      const dy = player.y - this.y;
+      const distance = Math.hypot(dx, dy) || 1;
+      this.jumpFrom = { x: this.x, y: this.y };
+      this.jumpIsSlam = random() < 0.35;
+      if (this.jumpIsSlam) {
+        this.jumpTo = {
+          x: constrain(player.x, 110, width - 110),
+          y: constrain(player.y, 110, height - 110)
+        };
+        this.setAnimationAction("windup");
+        this.jumpWindupUntil = millis() + 500;
+      } else {
+        this.jumpIsSlam = false;
+        const rollDistance = random(230, 310);
+        this.jumpTo = {
+          x: constrain(this.x + dx / distance * rollDistance, 110, width - 110),
+          y: constrain(this.y + dy / distance * rollDistance, 110, height - 110)
+        };
+        this.setAnimationAction("rollStart");
+        this.rollStartedAt = millis();
+        this.jumpCount++;
+      }
+    }
+    this.tryContactDamage(player);
+  }
+
+  getCurrentAnimation() {
+    const animation = super.getCurrentAnimation();
+    const progress = this.action === "jump"
+      ? constrain((millis() - this.jumpStartedAt) / this.jumpDuration, 0, 1)
+      : 0;
+    const arc = Math.sin(progress * Math.PI);
+    return {
+      ...animation,
+      offsetY: -100 * arc,
+      drawWidth: this.size * (1 + arc * 0.35),
+      drawHeight: this.size * 0.75 * (1 + arc * 0.35)
+    };
+  }
+
+  display() {
+    if (this.action === "windup") {
+      push();
+      noFill();
+      stroke(255, 225, 90);
+      strokeWeight(4);
+      circle(this.jumpTo.x, this.jumpTo.y, 130);
+      pop();
+    }
+    for (const hazard of this.hazards) {
+      push();
+      if (this.hazardImage) {
+        imageMode(CENTER);
+        tint(255, 180);
+        image(this.hazardImage, hazard.x, hazard.y, hazard.radius * 2, hazard.radius);
+      } else {
+        noStroke();
+        fill(81, 65, 194, 125);
+        ellipse(hazard.x, hazard.y, hazard.radius * 2, hazard.radius);
+      }
+      pop();
+    }
+    if (millis() < this.landingFlashUntil) {
+      push();
+      noFill();
+      stroke(255, 245, 175, 210);
+      strokeWeight(6);
+      circle(this.x, this.y, 120);
+      pop();
+    }
+    super.display();
   }
 }
 

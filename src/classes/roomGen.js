@@ -6,6 +6,9 @@ class RoomGen {
     this.x = x;
     this.y = y;
     this.type = type;
+    this.floorNumber = null;
+    this.bossType = null;
+    this.nextFloorRoom = null;
     this.enemies = [];
     this.goldPickups = [];
 
