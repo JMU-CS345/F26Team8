@@ -28,7 +28,8 @@ class Character {
     this.casting = false;
     this.x = 450;
     this.y = 450;
-
+    this.cooldowns = [0,0,0,0,0];
+    this.onCooldown = [0,0,0,0,0];
     this.potionCount = 2;
     this.size = PLAYER_SIZE;
 
@@ -69,6 +70,7 @@ class Character {
     this.spell5 = "";
     this.deathAni = "";
     this.setClassStats();
+    this.setItemStats();
 
     this.hitbox = {
       width: PLAYER_HITBOX_WIDTH,
@@ -273,7 +275,7 @@ class Character {
               this.durations = Array(5).fill(80);
               break;
             case "ice":
-              this.durations = Array(8).fill(70); //[100,100,100,90,90,90,80,80] //Array(8).fill(100);
+              this.durations = Array(8).fill(70); //[80,80,800,90,500,90,80,80] //Array(8).fill(100);
               break;
             case "grass":
               this.durations = Array(11).fill(70);
@@ -299,7 +301,7 @@ class Character {
               this.durations = [100,100,100,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80];
               break;
             case "ice":
-              this.durations = Array(15).fill(80);
+              this.durations = Array(15).fill(80); // [100,100,100,80,80,80,80,100,600,10,10,100,80,80,80];
               break;
             case "grass":
               this.durations = Array(20).fill(80);
@@ -315,7 +317,7 @@ class Character {
               this.durations = Array(9).fill(100);
               break;
             case "grass":
-              this.durations = [100,100,100,100,100,100,100,100,100, 80,80,80,80,80,80,80,100, 100,100];
+              this.durations = [100,100,100,100,60,60,60,100,100, 80,80,80,80,80,80,80,80, 80,80];
               break;
           }
           break;
@@ -351,11 +353,12 @@ class Character {
             }
           } else {
             this.potionInUse = false;
+            
           }
           this.lastHealFrameUpdate = millis();
       }
       healAdvance = this.currentHealFrame * 36;
-      image(this.items[5], 3, 1,54, this.size, healAdvance, 0, 36, 64)
+      image(this.items[5], 3, 1,54, this.size, healAdvance, 0, 36, 64);
   }
   //Animation Controller
   playAnimation(){
@@ -368,7 +371,7 @@ class Character {
       this.currentFrame = this.durations.length - 1;
     } else {
       let duration = this.durations[this.currentFrame];
-
+        
       if (millis() - this.lastframeUpdate >= duration) {
         this.currentFrame++;
 
@@ -498,6 +501,10 @@ class Character {
     }
   }
 
+  setItemStats(){
+    
+  }
+
   // Set's the player's stats to match their class (element)
   setClassStats() {
     this.element = element;
@@ -513,6 +520,7 @@ class Character {
         this.fireballImg = this.fireImages[6];
         this.firePillarImg = this.fireImages[7];
         this.deathAni = this.death[0];
+        this.cooldowns = [0, 5000, 8000, 3000, 15000];
         break;
       case "ice":
         console.log("You are an ice mage!")
@@ -524,6 +532,7 @@ class Character {
         this.spell5 = this.iceImages[4];
         this.iceBeamImg = this.iceImages[6];
         this.deathAni = this.death[1];
+        this.cooldowns = [0, 7000, 4000, 6000, 8000];
         break;
       case "grass":
         console.log("You are a grass mage!")
@@ -536,6 +545,7 @@ class Character {
         this.grassFlowerImg = this.grassImages[6];
         this.sapSeedImg = this.grassImages[7];
         this.deathAni = this.death[2];
+        this.cooldowns = [0, 2000, 4000, 7000, 7000];
         break;
     }
   }
@@ -665,19 +675,19 @@ class Character {
     // Place the player just inside the opposite doorway
     switch (direction) {
       case "left":
-        this.x = width - 1 - this.hitbox.offsetX - this.hitbox.width / 2;
+        this.x = width - 35 - this.hitbox.offsetX - this.hitbox.width / 2;
         break;
 
       case "right":
-        this.x = 1 - this.hitbox.offsetX + this.hitbox.width / 2;
+        this.x = 35 - this.hitbox.offsetX + this.hitbox.width / 2;
         break;
 
       case "up":
-        this.y = height - 1 - this.hitbox.offsetY - this.hitbox.height / 2;
+        this.y = height - 52 - this.hitbox.offsetY - this.hitbox.height / 2;
         break;
 
       case "down":
-        this.y = 1 - this.hitbox.offsetY + this.hitbox.height / 2;
+        this.y = 35 - this.hitbox.offsetY + this.hitbox.height / 2;
         break;
     }
 
@@ -733,8 +743,11 @@ class Character {
       dy *= Math.SQRT1_2;
     }
 
-    // Move horizontally
-    this.x += dx * PLAYER_SPEED;
+    // Move horizontally if not in a wall
+    if (!this.checkWalls(this.x + dx * PLAYER_SPEED, this.y)){
+      this.x += dx * PLAYER_SPEED;
+    }
+    
 
     let bounds = this.getHitbox();
 
@@ -751,8 +764,11 @@ class Character {
       }
     }
 
-    // Move vertically
-    this.y += dy * PLAYER_SPEED;
+    // Move vertically if not in a wall
+    if (!this.checkWalls(this.x, this.y + dy * PLAYER_SPEED)){
+      this.y += dy * PLAYER_SPEED;
+    }
+    
 
     bounds = this.getHitbox();
     if (bounds.top < 0) {
@@ -836,7 +852,7 @@ class Character {
       this.potionInUse = true;
       this.currentHealFrame = 0;
       this.lastHealFrameUpdate = millis();
-      //this.potionCount--;
+      this.potionCount--;
     }
     //item
     if (keyIsDown(55) && !this.itemInUse){
@@ -868,35 +884,40 @@ class Character {
     if (this.casting === true){
       return;
     }
-    if (keyIsDown(49)){ // 1 key
+    if (keyIsDown(49) && millis() - this.onCooldown[0] >= this.cooldowns[0]){ // 1 key
       this.action = "Spell1";
       this.casting = true;
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
+      this.onCooldown[0] = millis();
     }
-    if (keyIsDown(50)){ // 2 key
+    if (keyIsDown(50) && millis() - this.onCooldown[1] >= this.cooldowns[1]){ // 2 key
       this.action = "Spell2";
       this.casting = true;
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
+      this.onCooldown[1] = millis();
     }
-    if (keyIsDown(51)){ // 3 key
+    if (keyIsDown(51) && millis() - this.onCooldown[2] >= this.cooldowns[2]){ // 3 key
       this.action = "Spell3";
       this.casting = true;
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
+      this.onCooldown[2] = millis();
     }
-    if (keyIsDown(52)){ // 4 key
+    if (keyIsDown(52) && millis() - this.onCooldown[3] >= this.cooldowns[3]){ // 4 key
       this.action = "Spell4";
       this.casting = true;
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
+      this.onCooldown[3] = millis();
     }
-    if (keyIsDown(53)){ // 5 key
+    if (keyIsDown(53) && millis() - this.onCooldown[4] >= this.cooldowns[4]){ // 5 key
       this.action = "Spell5";
       this.casting = true;
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
+      this.onCooldown[4] = millis();
     }
     
   }
@@ -917,7 +938,7 @@ class Character {
     const spellData = {
       fire: {
         Spell1: [11.25, 0.75, 64.5, 94.5, 1, 3],
-        Spell2: [-0.75, -3.75, 190.5, 190.5, 3, 10],
+        Spell2: [-0.75, -3.75, 190.5, 190.5, 8, 10],
         Spell3: [69, 0.75, 180, 94.5, 4, 18],
         Spell4: [93, 0.75, 228, 94.5, 2, 6],
         Spell5: [8.25, 0.75, 58.5, 94.5, 4, 14]
@@ -926,14 +947,14 @@ class Character {
         Spell1: [19.5, 0.75, 81, 94.5, 2, 6],
         Spell2: [27, 0.75, this.size, 94.5, 3, 12],
         Spell3: [81, 0.75, 204, 94.5, 3, 12],
-        Spell4: [50.25, -3.75, 142.5, 103.5, 2, 7],
+        Spell4: [50.25 + 35, -3.75, 142.5 - 30, 103.5 + 20, 2, 7],
         Spell5: [46.5, -0.75, 135, 115.5, 2, 7]
       },
       grass: {
-        Spell1: [34.5, 0.75, 111, 94.5, 2, 8],
-        Spell2: [59.25, 0.75, 160.5, 94.5, 3, 9],
+        Spell1: [50, 0.75, 111 - 25, 94.5, 2, 8],
+        Spell2: [59.25 + 30, 5.75, 160.5 - 40, 94.5-25, 5, 9],
         Spell3: [43.5, 0.75, 129, 94.5, 4, 16],
-        Spell4: [37.5, 0.75, 117, 94.5, 4, 15],
+        Spell4: [37.5+30, 0.75, 117-40, 94.5, 9, 17],
         Spell5: [18, 0.75, 78, 94.5, 3, 9]
       }
     }
@@ -1053,7 +1074,7 @@ class Character {
         direction: this.direction, 
         speed: 15,
         damage: .5,
-        radius:8,
+        radius:10,
         img: this.items[3],
         frameCount:8,
         frameDuration:80,
@@ -1068,9 +1089,9 @@ class Character {
       this.projectiles.push(new Projectile({
         x:this.x + 10 * this.direction, y: this.y, 
         direction: this.direction, 
-        speed: 15,
+        speed: 9,
         damage: .75,
-        radius:8,
+        radius:12,
         img: this.items[4],
         frameCount:1,
         frameDuration:80,
@@ -1188,12 +1209,12 @@ class Character {
       this.casting &&
       this.element === "grass" &&
       this.action === "Spell3" &&
-      this.currentFrame === 8 &&
+      this.currentFrame === 13 &&
       !this.spellSpawnedThisCast
     ) {
       this.spellSpawnedThisCast = true;
-      const flowerX = constrain(this.x + 125 * this.direction, 75, width - 75);
-      const flowerY = constrain(this.y + 15, 75, height - 75);
+      const flowerX = constrain(this.x + 85 * this.direction, 75, width - 75);
+      const flowerY = constrain(this.y - 1, 75, height - 75);
 
       this.flowers.push(
         new HealingFlower({
@@ -1349,6 +1370,24 @@ class Character {
     this.health = Math.min(this.maxHealth, this.health + amount);
   }
 
+
+
+  checkWalls(x, y) {
+    const box = this.getHitbox();
+    const dx = x-this.x;
+    const dy = y - this.y;
+  
+    box.left += dx;
+    box.right +=dx;
+    box.top += dy;
+    box.bottom +=dy;
+
+    for (const wall of room.wallHitboxes){
+      if (box.left < wall.x + wall.w && box.right > wall.x && box.top < wall.y + wall.h && box.bottom > wall.y){
+        return true;
+      }
+    }
+    return false;
   isItemShieldActive() {
     return (
       !this.dead &&
@@ -1359,3 +1398,4 @@ class Character {
     );
   }
 }
+

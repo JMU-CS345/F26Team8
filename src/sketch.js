@@ -11,6 +11,7 @@ let death = [];
 let deathTime = 0;
 let deathTrans;
 let curItem;
+let spellbar, ficons, gicons, iicons, itemcons;
 let allItems = ["mace","sword","shield","stick","frisbee"];
 let ingameImages = [];
 let transition;
@@ -36,6 +37,10 @@ function preload() {
   fireImg = loadImage("src/assets/Fire/Fire.png");
   iceImg = loadImage("src/assets/Ice/Ice.png");
   grassImg = loadImage("src/assets/Grass/Grass.png");
+
+  healthbar = loadImage("src/assets/healthbar.png");
+  expbar = loadImage("src/assets/expbar.png");
+  bag = loadImage("src/assets/goldbag.png");
 
   fireImages = [
     loadImage("src/assets/Fire/Mage2.png"),
@@ -103,6 +108,37 @@ function preload() {
     mageOrb: enemyImages.mageOrb,
   }; 
 
+  spellbar = loadImage("src/assets/spellbar/Spell bar.png");
+  ficons = [
+    loadImage("src/assets/spellbar/f1.png"),
+    loadImage("src/assets/spellbar/f2.png"),
+    loadImage("src/assets/spellbar/f3.png"),
+    loadImage("src/assets/spellbar/f4.png"),
+    loadImage("src/assets/spellbar/f5.png")
+  ];
+  gicons = [
+    loadImage("src/assets/spellbar/g1.png"),
+    loadImage("src/assets/spellbar/g2.png"),
+    loadImage("src/assets/spellbar/g3.png"),
+    loadImage("src/assets/spellbar/g4.png"),
+    loadImage("src/assets/spellbar/g5.png")
+  ];
+  iicons = [
+    loadImage("src/assets/spellbar/i1.png"),
+    loadImage("src/assets/spellbar/i2.png"),
+    loadImage("src/assets/spellbar/i3.png"),
+    loadImage("src/assets/spellbar/i4.png"),
+    loadImage("src/assets/spellbar/i5.png")
+  ];
+  itemcons = [
+    loadImage("src/assets/spellbar/mace.png"),
+    loadImage("src/assets/spellbar/sword.png"),
+    loadImage("src/assets/spellbar/shield.png"),
+    loadImage("src/assets/spellbar/stick.png"),
+    loadImage("src/assets/spellbar/frisbee.png"),
+    loadImage("src/assets/spellbar/1pot.png"),
+    loadImage("src/assets/spellbar/2pot.png")
+  ]
   deathTrans = loadImage("src/assets/deathTrans.png");
   
 }
@@ -177,12 +213,13 @@ function draw() {
     updateCurrentRoomGold();
     displayCurrentRoomGold();
     displayCurrentRoomEnemies();
-
+    
 
     character.display();
     drawHealth();
     drawGoldCounter();
     drawExperienceBar();
+    drawSpellBar();
   }
   
   if (isSelectingClass || !classSelection.finished) {
@@ -222,6 +259,9 @@ function draw() {
   
 }
 
+
+
+// Give every generated room one randomly selected enemy, placed on its open floor.
 // Select weighted enemy types and place room-sized packs with spacing between them.
 function chooseWeighted(entries) {
   const totalWeight = entries.reduce((total, entry) => total + entry.weight, 0);
@@ -434,15 +474,22 @@ function damageAllEnemiesInCurrentRoom(amount = 1) {
   removeDefeatedEnemies(character.currentRoom);
 }
 
+//only works for maxhealth 1 and 5
 function drawHealth() {
   push();
   textAlign(LEFT, TOP);
   textSize(28);
   noStroke();
+  
   for (let i = 0; i < character.maxHealth; i++) {
     fill(i < character.health ? "#e84a5f" : "#777777");
-    text("♥", 15 + i * 34, 52);
+    if (character.maxHealth === 1){
+      rect(782 + 75, 18, 185, 18);
+    } else {
+      rect(782 + i * (185 / character.maxHealth), 18, (185 / character.maxHealth) + 0.5, 18);
+    }
   }
+  image(healthbar, 740, 4, 210, 28);
   pop();
 }
 
@@ -450,13 +497,74 @@ function drawGoldCounter() {
   push();
   noStroke();
   fill("#e5a927");
-  circle(195, 66, 24);
-  fill("#fff2be");
-  circle(191, 62, 9);
-  fill(255);
-  textAlign(LEFT, CENTER);
   textSize(20);
-  text("Gold: " + gold, 214, 66);
+  textAlign(CENTER);
+  image(bag, 214+690, 66-10, 48, 48);
+  text(gold, 240+690, 88-10);
+  pop();
+}
+
+function spellIcon(icon, i){
+  let cooldown = millis() - character.onCooldown[i];
+  let alpha = 255;
+
+  if (cooldown < character.cooldowns[i]) {
+    alpha = map(cooldown, 0 , character.cooldowns[i], 20, 255);
+  }
+  tint(255, alpha);
+  image(icon, 4, 580, 320, 52);
+  noTint();
+}
+
+function drawSpellBar(){
+  push();
+  image(spellbar, 4, 580, 320, 52);
+  switch (character.element){
+    case "fire":
+      spellIcon(ficons[0],0);
+      spellIcon(ficons[1],1);
+      spellIcon(ficons[2],2);
+      spellIcon(ficons[3],3);
+      spellIcon(ficons[4],4);
+      break;
+    case "grass":
+      spellIcon(gicons[0],0);
+      spellIcon(gicons[1],1);
+      spellIcon(gicons[2],2);
+      spellIcon(gicons[3],3);
+      spellIcon(gicons[4],4);
+      break;
+    case "ice":
+      spellIcon(iicons[0],0);
+      spellIcon(iicons[1],1);
+      spellIcon(iicons[2],2);
+      spellIcon(iicons[3],3);
+      spellIcon(iicons[4],4);
+      break;
+  }
+  if (character.potionCount >=2){
+    image(itemcons[6], 4, 580, 320, 52);
+  } else if (character.potionCount == 1){
+    image(itemcons[5], 4, 580, 320, 52);
+  }
+  switch (character.curItem){
+    case "mace":
+      image(itemcons[0], 4, 580, 320, 52);
+      break;
+    case "sword":
+      image(itemcons[1], 4, 580, 320, 52);
+      break;
+    case "stick":
+      image(itemcons[3], 4, 580, 320, 52);
+      break;
+    case "frisbee":
+      image(itemcons[4], 4, 580, 320, 52);
+      break;
+    case "shield":
+      image(itemcons[2], 4, 580, 320, 52);
+      break;
+  }
+  
   pop();
 }
 
@@ -474,27 +582,28 @@ function gainExperience(amount) {
 }
 
 function drawExperienceBar() {
-  const barX = 385;
-  const barY = 57;
-  const barWidth = 220;
-  const barHeight = 18;
+  const barX = 385+405;
+  const barY = 57-20;
+  const barWidth = 160;
+  const barHeight = 12.5;
   const required = experienceRequiredForLevel();
 
   push();
-  textAlign(LEFT, CENTER);
+  textAlign(RIGHT);
   textSize(18);
   noStroke();
-  fill(255);
-  text("Level " + playerLevel, 320, barY + barHeight / 2);
+  fill("#3483eb");
+  text("Lv. " + playerLevel, 320+445, 32.5);
   fill(35, 35, 45);
   rectMode(CORNER);
-  rect(barX, barY, barWidth, barHeight, 5);
+  rect(barX, barY, barWidth, barHeight);
   fill("#54c8e8");
-  rect(barX, barY, barWidth * experience / required, barHeight, 5);
+  rect(barX, barY, barWidth * experience / required, barHeight);
   fill(255);
   textAlign(CENTER, CENTER);
-  textSize(12);
+  textSize(9);
   text(experience + " / " + required + " XP", barX + barWidth / 2, barY + barHeight / 2);
+  image(expbar, 370+405, 53-20, 175, 20);
   pop();
 }
 
@@ -611,4 +720,3 @@ function startGame() {
   gameState = "game";
   introMusic.play().catch((err) => console.error("Audio failed:", err));
 }
-
