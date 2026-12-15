@@ -54,7 +54,9 @@ class Character {
     this.itemSpawn = false;
     this.potionInUse = false;
     this.frisbeeActive = false;
-
+    this.maceUsesLeft = 3;
+    this.maceBroken = false;
+    this.maceDamageAppliedThisSwing = false;
 
 
     // intentionally left blank
@@ -570,6 +572,9 @@ class Character {
     this.pendingPillars = [];
     this.beams = [];
     this.flowers = [];
+    this.maceUsesLeft = 3;
+    this.maceBroken = false;
+    this.maceDamageAppliedThisSwing = false;
   }
 
   // Apply one point of damage. Returns true when this hit causes death.
@@ -815,11 +820,23 @@ class Character {
     }
     //item
     if (keyIsDown(55) && !this.itemInUse){
+      if (this.curItem === "mace" && this.maceBroken) {
+        return;
+      }
       this.itemInUse = true;
       this.currentItemFrame = 0;
       this.lastItemFrameUpdate = millis();
       this.itemSpawn = false;
       this.hitEnemiesThisItem.clear();
+
+      if (this.curItem === "mace") {
+        this.maceDamageAppliedThisSwing = false;
+        this.maceUsesLeft--;
+        if (this.maceUsesLeft <= 0) {
+          this.maceUsesLeft = 0;
+          this.maceBroken = true;
+        }
+      }
     }
 
     if (this.casting === true){
@@ -916,8 +933,24 @@ class Character {
   }
 
   getItemHitbox() {
-    if (!this.itemInUse || this.dead || this.curItem !== "sword") return null;
-    
+    if (!this.itemInUse || this.dead) return null;
+
+    if (this.curItem === "mace") {
+      if (this.currentItemFrame < 2 || this.currentItemFrame > 6) {
+        return null;
+      }
+
+      const radius = 92; // Radial reach around the player
+      return {
+        left: this.x - radius,
+        right: this.x + radius,
+        top: this.y - radius,
+        bottom: this.y + radius
+      };
+    }
+
+    if (this.curItem !== "sword") return null;
+
     if (this.currentItemFrame < 1 || this.currentItemFrame > 3) {
       return null;
     }
@@ -957,7 +990,10 @@ class Character {
 
     const itemHitbox = this.getItemHitbox();
     if (itemHitbox && this.currentRoom) {
-      const swordDamage = 1.5;
+      const isMace = this.curItem === "mace";
+      const itemDamage = isMace ? 2.5 : 1.5;
+      const maceRadius = 92;
+      
       for (const enemy of this.currentRoom.enemies || []) {
         if (enemy.health <= 0 || this.hitEnemiesThisCast.has(enemy)) continue;
 
@@ -968,10 +1004,19 @@ class Character {
           itemHitbox.top < enemyBox.bottom &&
           itemHitbox.bottom > enemyBox.top;
 
-        if (overlaps) {
-          enemy.takeDamage(swordDamage);
-          this.hitEnemiesThisItem.add(enemy);
+        if (!overlaps) continue;
+
+        if (isMace) {
+          const nearestX = constrain(this.x, enemyBox.left, enemyBox.right);
+          const nearestY = constrain(this.y, enemyBox.top, enemyBox.bottom);
+          if (Math.hypot(this.x - nearestX, this.y - nearestY) > maceRadius) {
+            continue;
+          }
+          enemy.applyKnockback(this.x, this.y, 110);
         }
+
+        enemy.takeDamage(itemDamage);
+        this.hitEnemiesThisItem.add(enemy);
       }
     }
 
