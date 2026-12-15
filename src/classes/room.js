@@ -4,6 +4,11 @@ class Room {
         this.img = img;
         this.roomData = roomData; // necessary
         this.currentlyLocked;
+        this.wallHitboxes = [];
+        this.unlockAnimation = false;
+        this.unlockDurations = Array(3).fill(100);
+        this.unlockFrame = 0;
+        this.lastUnlockFrameUpdate = 0;
     }
     
 
@@ -26,6 +31,7 @@ class Room {
     }
 
     loadRoom(currentRoom, exitsLocked) {
+        this.wallHitboxes = [];
         let roomType = this.roomData[this.getRoomType(currentRoom)];
         imageMode(CORNER);
         console.log("Rows:", roomType.length);
@@ -35,35 +41,43 @@ class Room {
             // Columns
             for (let j = 0; j < roomType[i].length; j++){
                 let curTile = roomType[i][j];
-
                 //Tile Selection
                 switch (curTile){
                     case "": // Empty
                         image(this.img, (j * 64), (i * 64), 64, 64, 32, 32, 32, 32);
+                        
                         break;
                     case "1": // Corner (Top Left)
                         image(this.img,(j * 64), (i * 64), 64, 64, 0, 0, 32, 32);
+                        this.wallHitboxes.push({x: j*64, y:i*64, w:32, h:32});
                         break;
                     case "2": // Corner (Top Right)
                         image(this.img,(j * 64), (i * 64), 64, 64, 64, 0, 32, 32);
+                        this.wallHitboxes.push({x: j*64 + 48, y:i*64, w:16, h:32});
                         break;
                     case "3": // Corner (Bottom Left)
                         image(this.img,(j * 64), (i * 64), 64, 64, 0, 64, 32, 32);
+                        this.wallHitboxes.push({x: j*64, y:i*64 + 48, w:32, h:32});
                         break;
                     case "4": // Corner (Bottom Right)
                         image(this.img, (j * 64), (i * 64), 64, 64, 64, 64, 32, 32);
+                        this.wallHitboxes.push({x: j*64 + 48, y:i*64 + 48, w:32, h:32});
                         break;
                     case "T": //Top Wall
                         image(this.img, (j * 64),(i * 64), 64, 64, 32, 0, 32, 32);
+                        this.wallHitboxes.push({x: j*64, y:i*64, w:64, h:32});
                         break;
                     case "B": // Bottom Wall
                         image(this.img, (j * 64),(i * 64), 64, 64, 32, 64, 32, 32);
+                        this.wallHitboxes.push({x: j*64, y:i*64 + 16, w:64, h:32});
                         break;
                     case "S1": // Left Wall
                         image(this.img, (j * 64),(i * 64), 64, 64, 0, 32, 32, 32);
+                        this.wallHitboxes.push({x: j*64, y:i*64, w:32, h:64});
                         break;
                     case "S2": // Right Wall
                         image(this.img, (j * 64),(i * 64), 64, 64, 64, 32, 32, 32);
+                        this.wallHitboxes.push({x: j*64 + 48, y:i*64, w:32, h:64});
                         break;
                     case "TD":
                         this.doorlock(i,j,exitsLocked, curTile);
@@ -154,34 +168,65 @@ class Room {
     //ROOMS
   
     doorlock(i,j,exitsLocked,curTile){
-        if (exitsLocked){
+        if (exitsLocked){ // edit
             // this.currentlyLocked = true;
             switch (curTile){
                 case "TD":
-                    image(this.img, (j * 64),(i * 64), 64, 64, 64, 192, 32, 32);
+                    image(this.img, (j * 64),(i * 64), 64, 64, 64 + 96, 128, 32, 32);
+                    this.wallHitboxes.push({x: j*64, y:i*64, w:64, h:32});
                     break;
                 case "BD":
-                    image(this.img, (j * 64),(i * 64), 64, 64, 64, 160, 32, 32);
+                    image(this.img, (j * 64),(i * 64), 64, 64, 64 + 96, 96, 32, 32);
+                    this.wallHitboxes.push({x: j*64, y:i*64 + 16, w:64, h:32});
                     break;
                 case "SD1":
-                    image(this.img, (j * 64),(i * 64), 64, 64, 0, 160, 32, 32);
+                    image(this.img, (j * 64),(i * 64), 64, 64, 0 + 96, 96, 32, 32);
+                    this.wallHitboxes.push({x: j*64, y:i*64, w:32, h:64});
                     break;
                 case "SD1_1":
-                    image(this.img, (j * 64),(i * 64), 64, 64, 0, 192, 32, 32);
+                    image(this.img, (j * 64),(i * 64), 64, 64, 0 + 96, 128, 32, 32);
+                    this.wallHitboxes.push({x: j*64, y:i*64, w:32, h:64});
                     break;
                 case "SD2":
-                    image(this.img, (j * 64),(i * 64), 64, 64, 32, 160, 32, 32);
+                    image(this.img, (j * 64),(i * 64), 64, 64, 32 + 96, 96, 32, 32);
+                    this.wallHitboxes.push({x: j*64 + 48, y:i*64, w:32, h:64});
                     break;
                 case "SD2_1":
-                    image(this.img, (j * 64),(i * 64), 64, 64, 32, 192, 32, 32);
+                    image(this.img, (j * 64),(i * 64), 64, 64, 32 + 96, 128, 32, 32);
+                    this.wallHitboxes.push({x: j*64 + 48, y:i*64, w:32, h:64});
                     break;
                 
             }
-        } else if (this.currentlyLocked == true && this.exitsLocked == false){  
-            return;
-        }else {
+        } else if (this.currentlyLocked == true && this.exitsLocked == false && !this.unlockAnimation){  
+            this.unlockAnimation = true;
+            this.unlockFrame = 0;
+            this.lastUnlockFrameUpdate = millis();
+
             switch (curTile){
                 case "TD":
+                    doorAnim(j,i,64, 128);
+                    break;
+                case "BD":
+                    doorAnim(j,i,64, 96);
+                    break;
+                case "SD1":
+                    doorAnim(j,i, 0, 96);
+                    break;
+                case "SD1_1":
+                    doorAnim(j,i, 0, 128);
+                    break;
+                case "SD2":
+                    doorAnim(j,i,64, 96);
+                    break;
+                case "SD2_1":
+                    doorAnim(j,i,32, 128);
+                    break;
+                
+            }
+            return;
+        }else { // leave
+            switch (curTile){
+                case "TD": //src      x         y      x   y   x   y    x   y
                     image(this.img, (j * 64),(i * 64), 64, 64, 64, 128, 32, 32);
                     break;
                 case "BD":
@@ -202,5 +247,22 @@ class Room {
                 
             }
         }
+    }
+    doorAnim(j, i, locationx, locationy){
+        if (!this.unlockAnimation) return;
+        let doorDuration = 100;
+
+        if (millis() - this.lastUnlockFrameUpdate >= doorDuration) {
+            if (this.unlockFrame < 2) {
+                this.unlockFrame++;
+            }
+          this.lastunlockFrameUpdate = millis();
+      }
+      doorAdvance = this.unlockFrame * 96;
+      image(this.img, (j*64), (i*64), 64, 64, locationx + doorAdvance, locationy, 32, 32);
+      if (this.unlockFrame >= 2){
+        this.unlockAnimation = false;
+        this.currentlyLocked = false;
+      }
     }
 }
