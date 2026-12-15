@@ -34,8 +34,6 @@ class Room {
         this.wallHitboxes = [];
         let roomType = this.roomData[this.getRoomType(currentRoom)];
         imageMode(CORNER);
-        console.log("Rows:", roomType.length);
-        console.log("Columns:", roomType[0].length);
         // Rows
         for (let i = 0; i < roomType.length; i++){
             // Columns
@@ -161,6 +159,11 @@ class Room {
     
 
     getRoomType(currentRoom){
+        // A future dungeon can provide a roomData entry for this explicit
+        // variant; until then the arena uses the standard connected layout.
+        if (currentRoom?.roomVariant && this.roomData[currentRoom.roomVariant]) {
+            return currentRoom.roomVariant;
+        }
         let choices = [
             null, // it literally doesn't exist :)
             "room12", // 0001 Right
@@ -191,7 +194,9 @@ class Room {
         roomNumber = roomDown + roomUp + roomLeft + roomRight;
 
 
-        return choices[roomNumber];
+        // Isolated rooms (such as the test-only final boss arena) use the
+        // complete room tile set while their exits remain disconnected.
+        return roomNumber === 0 ? "room1" : choices[roomNumber];
     }
     //ROOMS
   

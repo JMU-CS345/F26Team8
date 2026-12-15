@@ -1306,6 +1306,400 @@ class GiantSlimeBoss extends Enemy {
   }
 }
 
+class ShopCatBoss extends Enemy {
+  constructor(images) {
+    super({ type: "shop-cat", image: images.idle, frameWidth: 64, frameHeight: 74,
+      size: 128, speed: 0, health: 110, experienceReward: 200 });
+    this.images = images;
+    this.hitbox = { width: 72, height: 78 };
+    this.animation = { image: images.idle, frameWidth: 64, frameHeight: 74,
+      frameCount: 1, sourceFrameCount: 1, frameDuration: 100 };
+    this.frame = 0;
+    this.animationStartedAt = millis();
+    this.mode = "idle";
+    this.modeEndsAt = 0;
+    this.hidden = false;
+    this.invulnerable = false;
+    this.effects = [];
+    this.nextActionAt = millis() + 900;
+    this.nextTeleportAt = millis() + 7500;
+  }
+
+  playAnimation(image, frameCount, frameWidth, frameHeight, frameDuration = 100,
+    sourceFrameCount = frameCount) {
+    this.animation = { image, frameCount, sourceFrameCount, frameWidth, frameHeight, frameDuration };
+    this.frame = 0;
+    this.animationStartedAt = millis();
+  }
+
+  startCast(element) {
+    const castAnimations = {
+      ice: { image: this.images.castIce, frames: 8 },
+      grass: { image: this.images.castGrass, frames: 7 },
+      fire: { image: this.images.castFire, frames: 9 },
+      lightning: { image: this.images.castLightning, frames: 10 }
+    };
+    const animation = castAnimations[element];
+    this.mode = `cast-${element}`;
+    this.playAnimation(animation.image, animation.frames, 64, 74);
+    this.modeEndsAt = millis() + animation.frames * 100;
+  }
+
+  startTeleport() {
+    this.mode = "vanishing";
+    this.invulnerable = true;
+    // The Aseprite group has seven frames; the exported strip has six, so
+    // hold its final image for the seventh frame interval.
+    this.playAnimation(this.images.vanish, 7, 64, 74, 100, 6);
+    this.modeEndsAt = millis() + 700;
+  }
+
+  fireOrbAttack(player) {
+    const angle = Math.atan2(player.y - this.y, player.x - this.x);
+    for (let i = 0; i < 2; i++) {
+      const spread = i === 0 ? -0.14 : 0.14;
+      this.effects.push(new ShopCatFireball(this.images.smallFire, this.x, this.y,
+        angle + spread, 2.1, 30, 3, millis() + i * 180));
+    }
+    this.effects.push(new ShopCatFireball(this.images.fireball, this.x, this.y,
+      angle, 3.2, 56, 9, millis() + 520, 6, 3));
+  }
+
+  iceCubeAttack(player) {
+    const angle = Math.atan2(player.y - this.y, player.x - this.x);
+    for (const spread of [-0.24, 0, 0.24]) {
+      this.effects.push(new ShopCatIceCube(this.images.iceCube, this.x, this.y, angle + spread, 3.4));
+    }
+  }
+
+  grassVineAttack(player) {
+    for (const offset of [-100, 0, 100]) {
+      this.effects.push(new ShopCatVine(this.images.vine,
+        constrain(player.x + offset, 75, width - 75),
+        constrain(player.y, 95, height - 95)));
+    }
+  }
+
+  update(player) {
+    this.effects = this.effects.filter(effect => {
+      effect.update(player);
+      return !effect.finished;
+    });
+
+    if (this.mode === "vanishing") {
+      this.frame = Math.min(Math.floor((millis() - this.animationStartedAt) /
+        this.animation.frameDuration), this.animation.frameCount - 1);
+      if (millis() >= this.modeEndsAt) {
+        this.x = random(130, width - 130);
+        this.y = random(130, height - 130);
+        this.hidden = false;
+        this.mode = "appearing";
+        this.invulnerable = true;
+        this.playAnimation(this.images.appear, 6, 64, 74);
+        this.modeEndsAt = millis() + 600;
+      }
+      return;
+    }
+
+    if (this.mode === "appearing") {
+      this.frame = Math.min(Math.floor((millis() - this.animationStartedAt) /
+        this.animation.frameDuration), this.animation.frameCount - 1);
+      if (millis() >= this.modeEndsAt) {
+        this.hidden = false;
+        this.invulnerable = false;
+        this.mode = "idle";
+        this.playAnimation(this.images.idle, 1, 64, 74);
+        this.nextActionAt = millis() + 1200;
+        this.nextTeleportAt = millis() + random(7000, 9000);
+      }
+      return;
+    }
+
+    if (this.mode.startsWith("cast-")) {
+      this.frame = Math.min(Math.floor((millis() - this.animationStartedAt) /
+        this.animation.frameDuration), this.animation.frameCount - 1);
+      if (millis() >= this.modeEndsAt) {
+        const element = this.mode.slice(5);
+        if (element === "fire") this.fireOrbAttack(player);
+        if (element === "ice") this.iceCubeAttack(player);
+        if (element === "grass") this.grassVineAttack(player);
+        if (element === "lightning") {
+          this.effects.push(new ShopCatLightningStorm(this.images, player));
+        }
+        this.mode = "idle";
+        this.playAnimation(this.images.idle, 1, 64, 74);
+        this.nextActionAt = millis() + random(1500, 2200);
+      }
+      this.tryContactDamage(player);
+      return;
+    }
+
+    this.frame = 0;
+    if (millis() >= this.nextTeleportAt) {
+      this.startTeleport();
+      return;
+    }
+    if (millis() >= this.nextActionAt) {
+      this.startCast(random(["ice", "grass", "fire", "lightning"]));
+      return;
+    }
+    this.tryContactDamage(player);
+  }
+
+  getCurrentAnimation() {
+    return {
+      image: this.animation.image,
+      frameWidth: this.animation.frameWidth,
+      frameHeight: this.animation.frameHeight,
+      frame: Math.min(this.frame, this.animation.sourceFrameCount - 1),
+      drawWidth: this.size,
+      drawHeight: this.size * 74 / 64
+    };
+  }
+
+  display() {
+    if (!this.hidden) super.display();
+    for (const effect of this.effects) effect.display();
+  }
+
+  getHitbox() {
+    if (this.hidden || this.invulnerable) {
+      return { left: this.x, right: this.x, top: this.y, bottom: this.y };
+    }
+    return super.getHitbox();
+  }
+}
+
+class ShopCatFireball {
+  constructor(image, x, y, angle, speed, size, frameCount, startsAt,
+    loopStartFrame = 0, loopFrameCount = frameCount) {
+    this.image = image;
+    this.x = x;
+    this.y = y;
+    this.vx = Math.cos(angle) * speed;
+    this.vy = Math.sin(angle) * speed;
+    this.speed = speed;
+    this.size = size;
+    this.frameCount = frameCount;
+    this.startsAt = startsAt;
+    this.loopStartFrame = loopStartFrame;
+    this.loopFrameCount = loopFrameCount;
+    this.createdAt = millis();
+    this.radius = size * 0.35;
+    this.finished = false;
+    this.hitPlayer = false;
+  }
+
+  update(player) {
+    if (this.finished || millis() < this.startsAt) return;
+    this.x += this.vx;
+    this.y += this.vy;
+    if (this.x < -this.radius || this.x > width + this.radius ||
+        this.y < -this.radius || this.y > height + this.radius) {
+      this.finished = true;
+      return;
+    }
+    const box = player.getHitbox();
+    const nearestX = constrain(this.x, box.left, box.right);
+    const nearestY = constrain(this.y, box.top, box.bottom);
+    if (!this.hitPlayer && Math.hypot(this.x - nearestX, this.y - nearestY) < this.radius) {
+      this.hitPlayer = true;
+      this.finished = true;
+      damagePlayer(1);
+    }
+  }
+
+  display() {
+    if (this.finished || millis() < this.startsAt) return;
+    if (!this.image) return;
+    const frame = this.loopStartFrame +
+      Math.floor((millis() - this.startsAt) / 100) % this.loopFrameCount;
+    push();
+    imageMode(CENTER);
+    image(this.image, this.x, this.y, this.size, this.size,
+      frame * 32, 0, 32, 32);
+    pop();
+  }
+}
+
+class ShopCatIceCube {
+  constructor(image, x, y, angle, speed) {
+    this.image = image;
+    this.x = x;
+    this.y = y;
+    this.vx = Math.cos(angle) * speed;
+    this.vy = Math.sin(angle) * speed;
+    this.startedAt = millis();
+    this.launchAt = this.startedAt + 400;
+    this.finished = false;
+    this.radius = 22;
+  }
+
+  update(player) {
+    if (this.finished) return;
+    if (millis() < this.launchAt) return;
+    this.x += this.vx;
+    this.y += this.vy;
+    if (this.x < this.radius || this.x > width - this.radius ||
+        this.y < this.radius || this.y > height - this.radius) {
+      this.finished = true;
+      return;
+    }
+    const box = player.getHitbox();
+    const nearestX = constrain(this.x, box.left, box.right);
+    const nearestY = constrain(this.y, box.top, box.bottom);
+    if (Math.hypot(this.x - nearestX, this.y - nearestY) < this.radius) {
+      this.finished = true;
+      damagePlayer(1);
+    }
+  }
+
+  display() {
+    if (this.finished) return;
+    if (this.image) {
+      const frame = millis() < this.launchAt
+        ? Math.min(Math.floor((millis() - this.startedAt) / 100), 3)
+        : 4 + (Math.floor((millis() - this.launchAt) / 100) % 2);
+      push();
+      imageMode(CENTER);
+      image(this.image, this.x, this.y, 48, 48, frame * 32, 0, 32, 32);
+      pop();
+      return;
+    }
+    push();
+    translate(this.x, this.y);
+    noStroke();
+    fill(205, 250, 255);
+    quad(-20, -14, 0, -25, 20, -14, 0, -3);
+    fill(100, 208, 245);
+    quad(-20, -14, 0, -3, 0, 21, -20, 10);
+    fill(50, 156, 219);
+    quad(0, -3, 20, -14, 20, 10, 0, 21);
+    pop();
+  }
+}
+
+class ShopCatVine {
+  constructor(image, x, y) {
+    this.image = image;
+    this.x = x;
+    this.y = y;
+    this.startedAt = millis();
+    this.finished = false;
+    this.damageApplied = false;
+  }
+
+  update(player) {
+    const elapsed = millis() - this.startedAt;
+    const frame = Math.min(Math.floor(elapsed / 100), 15);
+    if (frame >= 3 && !this.damageApplied) {
+      this.damageApplied = true;
+      if (Math.hypot(player.x - this.x, player.y - this.y) < 68) damagePlayer(1);
+    }
+    if (elapsed >= 1600) this.finished = true;
+  }
+
+  display() {
+    if (this.finished) return;
+    const elapsed = millis() - this.startedAt;
+    const frame = Math.min(Math.floor(elapsed / 100), 15);
+    if (!this.image) return;
+    push();
+    imageMode(CENTER);
+    image(this.image, this.x, this.y - 76, 62, 264, frame * 22, 0, 22, 94);
+    pop();
+  }
+}
+
+class ShopCatLightningStorm {
+  constructor(images, player) {
+    this.images = images;
+    this.x = player.x;
+    this.y = player.y;
+    this.startedAt = millis();
+    this.finished = false;
+    this.lastDamageAt = -Infinity;
+    this.frames = [
+      { image: images.lightningStart, count: 6, start: 0, duration: 80 },
+      { image: images.lightningWait, count: 4, start: 6, duration: 80 }
+    ];
+    // Catning.aseprite timing for frames 11-31.
+    this.attackDurations = [80, 80, 80, 80, 45, 45,
+      60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 80, 80];
+    // The storm tracks the player while spawning, then locks in place through
+    // the idle-cloud warning frames so the player has time to escape.
+    this.followDuration = 6 * 80;
+    this.attackStartsAt = 10 * 80;
+    this.strikeWindup = 220;
+    this.damageRadius = 82;
+    this.damageCooldown = 900;
+    this.attackDuration = this.attackDurations.reduce((sum, duration) => sum + duration, 0);
+    this.dieDuration = 5 * 80;
+    this.totalDuration = 6 * 80 + 4 * 80 + this.attackDuration + this.dieDuration;
+  }
+
+  attackFrameAt(elapsed) {
+    let remaining = elapsed;
+    let frame = 0;
+    while (frame < this.attackDurations.length - 1 && remaining >= this.attackDurations[frame]) {
+      remaining -= this.attackDurations[frame++];
+    }
+    return frame;
+  }
+
+  update(player) {
+    if (this.finished) return;
+    const elapsed = millis() - this.startedAt;
+    if (elapsed < this.followDuration) {
+      this.x = player.x;
+      this.y = player.y;
+    }
+    const attackElapsed = elapsed - this.attackStartsAt;
+    if (attackElapsed >= this.strikeWindup && attackElapsed < this.attackDuration &&
+        millis() - this.lastDamageAt >= this.damageCooldown &&
+        Math.hypot(player.x - this.x, player.y - this.y) < this.damageRadius) {
+      this.lastDamageAt = millis();
+      damagePlayer(1);
+    }
+    if (elapsed >= this.totalDuration) this.finished = true;
+  }
+
+  display() {
+    if (this.finished) return;
+    const elapsed = millis() - this.startedAt;
+    let image;
+    let frame;
+    if (elapsed < 6 * 80) {
+      image = this.images.lightningStart;
+      frame = Math.floor(elapsed / 80);
+      const spawnFrame = Math.min(frame, 5);
+      this.drawStrip(this.images.lightningSpawn, spawnFrame, this.x, this.y + 42);
+    } else if (elapsed < this.attackStartsAt) {
+      image = this.images.lightningWait;
+      frame = Math.floor((elapsed - 6 * 80) / 80);
+    } else if (elapsed < this.attackStartsAt + this.attackDuration) {
+      const attackFrame = this.attackFrameAt(elapsed - this.attackStartsAt);
+      image = this.images.lightningLoop;
+      frame = attackFrame % 9;
+    } else if (elapsed < this.totalDuration) {
+      image = this.images.lightningDie;
+      frame = Math.floor((elapsed - this.attackStartsAt - this.attackDuration) / 80);
+    } else {
+      this.finished = true;
+      return;
+    }
+    this.drawStrip(image, frame, this.x, this.y);
+  }
+
+  drawStrip(sprite, frame, x, y) {
+    if (!sprite) return;
+    push();
+    imageMode(CENTER);
+    image(sprite, x, y, 150, 202, frame * 64, 0, 64, 86);
+    pop();
+  }
+}
+
 function createRandomEnemy(images) {
   const constructors = [
     () => new Bat(images.bat),
