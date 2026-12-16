@@ -20,6 +20,12 @@ let mages = [];
 let fireSpells = [];
 let introMusic;
 let shopMusic;
+let treasureRoomAudio;
+let damageSfx;
+let deathSfx;
+let spellSfx;
+let treasureAudioRoom = null;
+let treasurePausedIntroMusic = false;
 let musicMuted = false;
 let classSelection;
 let isSelectingClass = true;
@@ -236,6 +242,13 @@ function setup() {
   shopMusic = new Audio("src/assets/Audio/Overworld V2.mp3");
   shopMusic.loop = true;
 
+  treasureRoomAudio = new Audio("src/assets/Audio/Coin V1.m4a");
+  treasureRoomAudio.loop = true;
+  treasureRoomAudio.volume = 0.45;
+  damageSfx = new Audio("src/assets/Audio/Damage V1.m4a");
+  deathSfx = new Audio("src/assets/Audio/Death V2.m4a");
+  spellSfx = new Audio("src/assets/Audio/ShortRange V1.m4a");
+
   noSmooth(); // keep this last please
   pixelDensity(2);
   
@@ -266,6 +279,7 @@ function draw() {
 
 
 function drawGame(){
+  updateTreasureRoomAudio();
   if (character.dead){
     background(0);
     character.update();
@@ -379,6 +393,41 @@ function switchMusic(next) {
   }
 }
 
+function updateTreasureRoomAudio() {
+  const currentRoom = character?.currentRoom;
+  if (currentRoom?.type === "treasure") {
+    if (treasureAudioRoom !== currentRoom) {
+      if (treasureAudioRoom === null && !introMusic.paused) {
+        introMusic.pause();
+        treasurePausedIntroMusic = true;
+      }
+      treasureRoomAudio.pause();
+      treasureRoomAudio.currentTime = 0;
+      treasureAudioRoom = currentRoom;
+      treasureRoomAudio.play().catch((err) => console.error("Treasure audio failed:", err));
+    }
+    return;
+  }
+
+  if (treasureAudioRoom) {
+    treasureRoomAudio.pause();
+    treasureRoomAudio.currentTime = 0;
+    treasureAudioRoom = null;
+    if (treasurePausedIntroMusic) {
+      treasurePausedIntroMusic = false;
+      if (!musicMuted) {
+        introMusic.play().catch((err) => console.error("Intro audio failed:", err));
+      }
+    }
+  }
+}
+
+function playGameSfx(sound) {
+  if (!sound) return;
+  sound.currentTime = 0;
+  sound.play().catch((err) => console.error("Sound effect failed:", err));
+}
+
 function changeState(next){
   if (shopTransition.transition !== "") return;
   pendingState = next;
@@ -408,8 +457,13 @@ function updateShopTransition(){
     if (pendingState === "game" && character.nextFloorRoom) {
       character.currentRoom = character.nextFloorRoom;
       character.nextFloorRoom = null;
-      character.x = width / 2 - character.hitbox.offsetX;
-      character.y = 72 - character.hitbox.offsetY;
+      if (character.currentRoom.type === "final-boss") {
+        character.x = width / 2 - character.hitbox.offsetX;
+        character.y = height - 120 - character.hitbox.offsetY;
+      } else {
+        character.x = width / 2 - character.hitbox.offsetX;
+        character.y = 72 - character.hitbox.offsetY;
+      }
     }
 
     switchMusic(pendingState);
@@ -863,11 +917,15 @@ function restartRun() {
 // Enemies can call this when they hit the player.
 function damagePlayer(amount = 1, source = "contact") {
   if (character.dead) return;
+  const healthBeforeHit = character.health;
   if (character.takeDamage(amount, source)) {
+    playGameSfx(deathSfx);
     deathTime = millis();
     for (const roomGen of dungeon.rooms) {
       roomGen.enemies = [];
     }
+  } else if (character.health < healthBeforeHit) {
+    playGameSfx(damageSfx);
   }
 }
 

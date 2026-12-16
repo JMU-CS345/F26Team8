@@ -900,6 +900,7 @@ class Character {
     if (keyIsDown(49) && millis() - this.onCooldown[0] >= this.cooldowns[0]){ // 1 key
       this.action = "Spell1";
       this.casting = true;
+      playGameSfx(spellSfx);
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
       this.onCooldown[0] = millis();
@@ -907,6 +908,7 @@ class Character {
     if (keyIsDown(50) && millis() - this.onCooldown[1] >= this.cooldowns[1] && this.level >= 3){ // 2 key
       this.action = "Spell2";
       this.casting = true;
+      playGameSfx(spellSfx);
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
       this.onCooldown[1] = millis();
@@ -914,6 +916,7 @@ class Character {
     if (keyIsDown(51) && millis() - this.onCooldown[2] >= this.cooldowns[2] && this.level >= 5){ // 3 key
       this.action = "Spell3";
       this.casting = true;
+      playGameSfx(spellSfx);
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
       this.onCooldown[2] = millis();
@@ -921,6 +924,7 @@ class Character {
     if (keyIsDown(52) && millis() - this.onCooldown[3] >= this.cooldowns[3] && this.level >= 7){ // 4 key
       this.action = "Spell4";
       this.casting = true;
+      playGameSfx(spellSfx);
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
       this.onCooldown[3] = millis();
@@ -928,6 +932,7 @@ class Character {
     if (keyIsDown(53) && millis() - this.onCooldown[4] >= this.cooldowns[4] && this.level >= 9){ // 5 key
       this.action = "Spell5";
       this.casting = true;
+      playGameSfx(spellSfx);
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
       this.onCooldown[4] = millis();
