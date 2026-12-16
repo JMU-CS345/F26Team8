@@ -119,12 +119,15 @@ class Dungeon {
       previousBossRoom = bossRoom;
     }
 
-    // The final boss arena is isolated from the hatch progression and is
-    // entered through its dedicated test keybind for now.
+    // The final boss has its own dungeon identity and arena variant key for
+    // the room layout that will be added later.
     this.finalBossRoom = new RoomGen(1000, 0, "final-boss");
     this.finalBossRoom.floorNumber = BOSS_FLOORS + 1;
     this.finalBossRoom.dungeonId = FINAL_BOSS_DUNGEON.id;
     this.finalBossRoom.roomVariant = FINAL_BOSS_DUNGEON.roomVariant;
+    // The third boss hatch returns through the overworld before entering the
+    // final boss arena, just like the earlier floor transitions.
+    previousBossRoom.nextFloorRoom = this.finalBossRoom;
     this.rooms.push(this.finalBossRoom);
   }
 

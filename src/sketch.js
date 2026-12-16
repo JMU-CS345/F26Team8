@@ -20,6 +20,12 @@ let mages = [];
 let fireSpells = [];
 let introMusic;
 let shopMusic;
+let treasureRoomAudio;
+let damageSfx;
+let deathSfx;
+let spellSfx;
+let treasureAudioRoom = null;
+let treasurePausedIntroMusic = false;
 let musicMuted = false;
 let classSelection;
 let isSelectingClass = true;
@@ -28,6 +34,7 @@ let titleScreen;
 let gameState = "title";
 let enemyImages;
 let bossImages;
+let winImages;
 let gold = 0;
 let experience = 0;
 let playerLevel = 1;
@@ -195,6 +202,11 @@ function preload() {
     loadImage("src/assets/spellbar/2pot.png")
   ]
   deathTrans = loadImage("src/assets/deathTrans.png");
+  winImages = {
+    ice: loadImage("src/assets/win1.png"),
+    grass: loadImage("src/assets/win2.png"),
+    fire: loadImage("src/assets/win3.png")
+  };
   
 }
 //console.log(typeof TitleScreen);
@@ -236,6 +248,13 @@ function setup() {
   shopMusic = new Audio("src/assets/Audio/Overworld V2.mp3");
   shopMusic.loop = true;
 
+  treasureRoomAudio = new Audio("src/assets/Audio/Coin V1.m4a");
+  treasureRoomAudio.loop = true;
+  treasureRoomAudio.volume = 0.45;
+  damageSfx = new Audio("src/assets/Audio/Damage V1.m4a");
+  deathSfx = new Audio("src/assets/Audio/Death V2.m4a");
+  spellSfx = new Audio("src/assets/Audio/ShortRange V1.m4a");
+
   noSmooth(); // keep this last please
   pixelDensity(2);
   
@@ -253,6 +272,8 @@ function draw() {
   if (gameState == "title"){
     //background(255);
     titleScreen.drawTitleScreen();
+  } else if (gameState === "win") {
+    drawWinScreen();
   } else if (gameState === "shop"){
     drawShop();
   } else {
@@ -266,6 +287,7 @@ function draw() {
 
 
 function drawGame(){
+  updateTreasureRoomAudio();
   if (character.dead){
     background(0);
     character.update();
@@ -379,6 +401,56 @@ function switchMusic(next) {
   }
 }
 
+function drawWinScreen() {
+  background(25, 20, 32);
+  const winImage = winImages[character.element];
+  if (winImage) image(winImage, 120, 25, 720, 540);
+  push();
+  fill(255);
+  noStroke();
+  textAlign(CENTER, CENTER);
+  textSize(28);
+  text("You Win!", width / 2, 578);
+  textSize(18);
+  text("Press Enter to restart", width / 2, 613);
+  pop();
+}
+
+function updateTreasureRoomAudio() {
+  const currentRoom = character?.currentRoom;
+  if (currentRoom?.type === "treasure") {
+    if (treasureAudioRoom !== currentRoom) {
+      if (treasureAudioRoom === null && !introMusic.paused) {
+        introMusic.pause();
+        treasurePausedIntroMusic = true;
+      }
+      treasureRoomAudio.pause();
+      treasureRoomAudio.currentTime = 0;
+      treasureAudioRoom = currentRoom;
+      treasureRoomAudio.play().catch((err) => console.error("Treasure audio failed:", err));
+    }
+    return;
+  }
+
+  if (treasureAudioRoom) {
+    treasureRoomAudio.pause();
+    treasureRoomAudio.currentTime = 0;
+    treasureAudioRoom = null;
+    if (treasurePausedIntroMusic) {
+      treasurePausedIntroMusic = false;
+      if (!musicMuted) {
+        introMusic.play().catch((err) => console.error("Intro audio failed:", err));
+      }
+    }
+  }
+}
+
+function playGameSfx(sound) {
+  if (!sound) return;
+  sound.currentTime = 0;
+  sound.play().catch((err) => console.error("Sound effect failed:", err));
+}
+
 function changeState(next){
   if (shopTransition.transition !== "") return;
   pendingState = next;
@@ -408,8 +480,13 @@ function updateShopTransition(){
     if (pendingState === "game" && character.nextFloorRoom) {
       character.currentRoom = character.nextFloorRoom;
       character.nextFloorRoom = null;
-      character.x = width / 2 - character.hitbox.offsetX;
-      character.y = 72 - character.hitbox.offsetY;
+      if (character.currentRoom.type === "final-boss") {
+        character.x = width / 2 - character.hitbox.offsetX;
+        character.y = height - 120 - character.hitbox.offsetY;
+      } else {
+        character.x = width / 2 - character.hitbox.offsetX;
+        character.y = 72 - character.hitbox.offsetY;
+      }
     }
 
     switchMusic(pendingState);
@@ -613,6 +690,9 @@ function removeDefeatedEnemies(roomGen) {
       enemy.goldDropped = true;
       roomGen.goldPickups.push(new GoldPickup(enemy.x, enemy.y, floor(random(1, 11))));
       gainExperience(enemy.experienceReward);
+    }
+    if (roomGen.type === "final-boss" && enemy.type === "shop-cat") {
+      gameState = "win";
     }
     return false;
   });
@@ -860,14 +940,32 @@ function restartRun() {
   
 }
 
+function restartAfterVictory() {
+  dungeon.generateDungeon();
+  gold = 0;
+  experience = 0;
+  playerLevel = 1;
+  appliedStatsLevel = 1;
+  savedRun = null;
+  character = new Character(fireImages, iceImages, grassImages, death, ingameImages, "", playerLevel);
+  character.setRoom(dungeon.rooms[0]);
+  spawnEnemies();
+  isSelectingClass = false;
+  gameState = "game";
+}
+
 // Enemies can call this when they hit the player.
 function damagePlayer(amount = 1, source = "contact") {
   if (character.dead) return;
+  const healthBeforeHit = character.health;
   if (character.takeDamage(amount, source)) {
+    playGameSfx(deathSfx);
     deathTime = millis();
     for (const roomGen of dungeon.rooms) {
       roomGen.enemies = [];
     }
+  } else if (character.health < healthBeforeHit) {
+    playGameSfx(damageSfx);
   }
 }
 
@@ -919,6 +1017,10 @@ function teleportToFinalBossArena() {
 
 
 function keyPressed() {
+  if (gameState === "win") {
+    if (key === "Enter" || keyCode === ENTER) restartAfterVictory();
+    return;
+  }
   if (gameState === "shop") return;
   if (gameState === "title") {
   if (titleScreen.handleKey(key)) startGame();
@@ -1037,4 +1139,13 @@ function drawEscape(){
     if (hasLivingEnemies(character.currentRoom)) return;
 
     image(escapeImg, 452, 272, 27*2, 50*2);
+    if (character.currentRoom.floorNumber === 1) {
+      push();
+      fill(255);
+      noStroke();
+      textAlign(CENTER, TOP);
+      textSize(13);
+      text("Press E to escape", 480, 376);
+      pop();
+    }
   }
