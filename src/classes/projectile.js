@@ -30,6 +30,7 @@ class Projectile {
     if (this.type === "frisbee"){
       if (!this.returning && Math.abs(this.x - this.sx) >= this.returnDist) {
         this.returning = true;
+        this.hitEnemies.clear();
       }
 
       if (this.returning) {
@@ -81,7 +82,7 @@ class Projectile {
           this.onHit(enemy);
         }
         this.hitEnemies.add(enemy);
-        if (!this.pierce) {
+        if (!this.pierce && this.type !== "frisbee") {
           this.active = false;
           break;
         }
@@ -227,12 +228,13 @@ class FirePillar {
 
 //Ice Beam for ice spell 1
 class IceBeam {
-  constructor({ startX, y, direction, img, damage = 1, beamHeight = 26, duration = 350, frameCount = 1, frameDuration = 70 }) {
+  constructor({ startX, y, direction, img, endImg, damage = 1, beamHeight = 26, duration = 350, frameCount = 1, frameDuration = 70 }) {
     this.startX = startX;
     this.endX = startX;
     this.y = y;
     this.direction = direction;
     this.img = img;
+    this.endImg = endImg;
     this.damage = damage;
     this.beamHeight = beamHeight;
 
@@ -261,12 +263,31 @@ class IceBeam {
     }
 
     // Keep the beam anchored to the mage's hands
-    this.startX = casterX + 20 * this.direction;
-    this.y = casterY + 2;
+    this.startX = casterX + 60 * this.direction;
+    this.y = casterY +3.5;
 
     // Default endpoint is the inner room wall
     const wallLimit = this.direction === 1 ? width - 66 : 66;
-    let closestStopX = wallLimit;
+    this.endX = wallLimit;
+
+    const bbox = this.getHitbox();
+
+    for (const enemy of enemies){
+      if (enemy.health <= 0 || this.hitEnemies.has(enemy)) continue;
+
+      const box = enemy.getHitbox();
+
+      const overlapping = bbox.left <box.right && bbox.right > box.left && bbox.top < box.bottom && bbox.bottom > box.top;
+
+      if (overlapping){
+        enemy.takeDamage(this.damage);
+        this.hitEnemies.add(enemy);
+      }
+    }
+
+
+    //wasn't piercing, changed to pierce
+    /*let closestStopX = wallLimit;
     let closestEnemy = null;
 
     const top = this.y - this.beamHeight / 2;
@@ -290,12 +311,13 @@ class IceBeam {
     }
 
     this.endX = closestStopX;
+    
 
     // Damage the enemy that stopped the beam (once per cast)
     if (closestEnemy && !this.hitEnemies.has(closestEnemy)) {
       closestEnemy.takeDamage(this.damage);
       this.hitEnemies.add(closestEnemy);
-    }
+    } */
   }
 
   getHitbox() {
@@ -313,8 +335,8 @@ class IceBeam {
     const length = Math.abs(this.endX - this.startX);
     if (length <= 0) return;
 
-    const frameW = this.img.width / this.frameCount;
-    const frameH = this.img.height;
+    const frameW = 32//this.img.width / this.frameCount;
+    const frameH = 9//this.img.height;
     const drawHeight = frameH * 1.5;
 
     push();
@@ -330,6 +352,9 @@ class IceBeam {
       this.currentFrame * frameW, 0,
       frameW, frameH
     );
+
+    image(this.endImg, length - 16 * 1.5 +24, - 9 * 1.5 / 2, 16 * 1.5, 9 * 1.5, this.currentFrame * 16, 0, 16, 9);
+
     pop();
 
     if (showHitbox) {
@@ -346,7 +371,7 @@ class IceBeam {
 }
 
 class HealingFlower {
-  constructor({ x, y, img, healAmount = 1, radius = 24, frameCount = 11, frameDuration = 100, maxLifetime = 10000 }) {
+  constructor({ x, y, img, healAmount = 1, radius = 24, frameCount = 11, frameDuration = 100, maxLifetime = 25000 }) {
     this.x = x;
     this.y = y;
     this.img = img;
@@ -413,6 +438,7 @@ class HealingFlower {
 
       if (overlaps) {
         if (player && typeof player.heal === "function") {
+          enemy.takeDamage(this.healAmount);
           player.heal(this.healAmount);
         }
         this.triggerDeath();

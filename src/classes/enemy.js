@@ -10,6 +10,8 @@ class Enemy {
     //this.frameCount = frameCount;
     this.size = size;
     this.speed = speed;
+    this.knockbackX = 0;
+    this.knockbackY = 0;
     this.maxHealth = health;
     this.health = health;
     this.experienceReward = experienceReward;
@@ -238,9 +240,41 @@ class Enemy {
     const dirX = dist > 0 ? dx / dist : 1;
     const dirY = dist > 0 ? dy / dist : 0;
 
-    const margin = this.type === "bat" ? 36 : 66;
+    /*
     this.x = constrain(this.x + dirX * force, margin, width - margin);
-    this.y = constrain(this.y + dirY * force, margin, height - margin);
+    this.y = constrain(this.y + dirY * force, margin, height - margin);*/
+
+    this.knockbackX = dirX * force * 0.18;
+    this.knockbackY = dirY * force * 0.18;
+  }
+
+  updateKnockback(){
+    if (Math.abs(this.knockbackX) < 0.15 && Math.abs(this.knockbackY) < 0.15){
+      this.knockbackX = 0;
+      this.knockbackY = 0;
+      return;
+    }
+
+    const margin = this.type === "bat" ? 36 : 66;
+    const nextX = this.x + this.knockbackX;
+    const limX = constrain(nextX, margin, width - margin);
+    if (limX !== nextX){
+      this.knockbackX = 0;
+    } else {
+      this.x = limX;
+    }
+    
+    const nextY = this.y + this.knockbackY;
+    const limY = constrain(nextY, margin, height - margin);
+    if (limY !== nextX){
+      this.knockbackY = 0;
+    } else {
+      this.y = limY;
+    }
+
+    //slowdown movement
+    this.knockbackX *= 0.82;
+    this.knockbackY *= 0.82;
   }
 
   applyPoison(durationMs = 3500, tickDamage = 1, tickInterval = 1000) {
@@ -274,7 +308,7 @@ class Enemy {
 class Bat extends Enemy {
   constructor(image) {
     super({ type: "bat", image, frameWidth: 32, frameHeight:32,
-      size: 48, speed: 4.2, health: 2, experienceReward: 5, aggroRange: 220 });
+      size: 48, speed: 3.7, health: 2, experienceReward: 5, aggroRange: 160 });
     this.offsetX = 0;
     this.offsetY = 0;
     this.idleDirection = { x: 0, y: 0 };
@@ -293,6 +327,9 @@ class Bat extends Enemy {
   }
 
   update(player){
+    this.updateKnockback();
+    this.updatePoison();
+    if (this.isFrozen()) return;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const distance = Math.hypot(dx, dy);
@@ -396,6 +433,8 @@ class SlimeFrog extends Enemy {
     }
   }
   update(player){
+    this.updateKnockback();
+    this.updatePoison();
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const distance = Math.hypot(dx, dy);
@@ -499,6 +538,8 @@ class Snake extends Enemy {
   }
 
   update(player) {
+    this.updateKnockback();
+    if (this.isFrozen()) return;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const distance = Math.hypot(dx, dy);
@@ -588,6 +629,7 @@ class TackRat extends Enemy {
   }
 
   update(player) {
+    this.updateKnockback();
     this.updatePoison();
     if (this.isFrozen()) return;
     const dx = player.x - this.x;
@@ -666,8 +708,8 @@ class MageProjectile {
     const angle = Math.atan2(player.y - y, player.x - x);
     this.vx = Math.cos(angle) * 2.8;
     this.vy = Math.sin(angle) * 2.8;
-    this.speed = 2.8;
-    this.homingUntil = millis() + 1600;
+    this.speed = 1.8;
+    this.homingUntil = millis() + 1200;
     this.destroyed = false;
     this.radius = 10;
     this.frame = 0;
@@ -733,8 +775,8 @@ class SlimeProjectile {
 
     const angle = Math.atan2(player.y - y, player.x - x);
 
-    this.vx = Math.cos(angle) * 5;
-    this.vy = Math.sin(angle) * 5;
+    this.vx = Math.cos(angle) * 4.25;
+    this.vy = Math.sin(angle) * 4.25;
     this.frame = 0;
     this.lastFrameUpdate = millis();
 
@@ -743,6 +785,7 @@ class SlimeProjectile {
   }
 
   update(player) {
+
     if (this.destroyed) return;
 
     this.x += this.vx;
@@ -815,6 +858,7 @@ class MageRat extends Enemy {
   }
 
   update(player) {
+    this.updateKnockback();
     this.updatePoison();
     for (const projectile of this.projectiles) projectile.update(player);
     this.projectiles = this.projectiles.filter(projectile => !projectile.destroyed);
@@ -1153,6 +1197,7 @@ class GiantSlimeBoss extends Enemy {
   }
 
   update(player, room) {
+    this.updatePoison();
     this.hazards = this.hazards.filter(hazard => hazard.expiresAt > millis());
     for (const hazard of this.hazards) {
       if (Math.hypot(player.x - hazard.x, player.y - hazard.y) < hazard.radius + 12 &&
@@ -1381,6 +1426,7 @@ class ShopCatBoss extends Enemy {
   }
 
   update(player) {
+    this.updatePoison();
     this.effects = this.effects.filter(effect => {
       effect.update(player);
       return !effect.finished;

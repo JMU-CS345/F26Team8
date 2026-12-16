@@ -14,8 +14,10 @@ const PLAYER_HITBOX_OFFSET_Y = 10;
 const PLAYER_MAX_HEALTH = 5;
 
 class Character {
-  constructor(fireImages, iceImages, grassImages, death, items, curItem) {
-
+  constructor(fireImages, iceImages, grassImages, death, items, curItem, level) {
+  
+    this.level = level;
+    this.castSlowdown = 0;
     this.curItem = curItem;
     this.items = items;
     //this.img = img;
@@ -33,6 +35,7 @@ class Character {
     this.potionCount = 2;
     this.size = PLAYER_SIZE;
 
+    this.levelMultiplier = 1;
     this.dead = false;
     this.direction = 1;
     this.action = "idle";
@@ -285,7 +288,7 @@ class Character {
         case "Spell2":
           switch (this.element){
             case "fire":
-              this.durations = [90,90,90,90,90,90,90,90,90,100,100,100,100]
+              this.durations = [90,90,90,70,70,70,90,90,90,100,100,100,100];
               break;
             case "ice":
               this.durations = Array(15).fill(100);
@@ -520,6 +523,7 @@ class Character {
         this.fireballImg = this.fireImages[6];
         this.firePillarImg = this.fireImages[7];
         this.deathAni = this.death[0];
+        this.castSlowdown = .35;
         this.cooldowns = [0, 5000, 8000, 3000, 15000];
         break;
       case "ice":
@@ -531,7 +535,9 @@ class Character {
         this.spell4 = this.iceImages[3];
         this.spell5 = this.iceImages[4];
         this.iceBeamImg = this.iceImages[6];
+        this.iceBeamEnd = this.iceImages[7];
         this.deathAni = this.death[1];
+        this.castSlowdown = .25;
         this.cooldowns = [0, 7000, 4000, 6000, 8000];
         break;
       case "grass":
@@ -545,6 +551,7 @@ class Character {
         this.grassFlowerImg = this.grassImages[6];
         this.sapSeedImg = this.grassImages[7];
         this.deathAni = this.death[2];
+        this.castSlowdown = .40;
         this.cooldowns = [0, 2000, 4000, 7000, 7000];
         break;
     }
@@ -707,7 +714,7 @@ class Character {
     // Get movement input
     if (keyIsDown(LEFT_ARROW)) {
       if (this.casting){
-        dx -= .25;
+        dx -= this.castSlowdown;
       } else {
         dx--;
       }
@@ -715,7 +722,7 @@ class Character {
 
     if (keyIsDown(RIGHT_ARROW)) {
       if (this.casting){
-        dx += .25;
+        dx += this.castSlowdown;
       } else {
         dx++;
       }
@@ -723,7 +730,7 @@ class Character {
 
     if (keyIsDown(UP_ARROW)) {
       if (this.casting){
-        dy -= .25;
+        dy -= this.castSlowdown;
       } else {
         dy--;
       }
@@ -731,7 +738,7 @@ class Character {
 
     if (keyIsDown(DOWN_ARROW)) {
       if (this.casting){
-        dy += .25;
+        dy += this.castSlowdown;
       } else {
         dy++;
       }
@@ -855,7 +862,7 @@ class Character {
       this.potionCount--;
     }
     //item
-    if (keyIsDown(55) && !this.itemInUse){
+    if (keyIsDown(55) && !this.itemInUse && this.curItem !== ""){
       if ((this.curItem === "mace" && this.maceBroken) || (this.curItem === "shield" && this.shieldBroken)) {
         return;
       }
@@ -891,28 +898,28 @@ class Character {
       this.spellSpawnedThisCast = false;
       this.onCooldown[0] = millis();
     }
-    if (keyIsDown(50) && millis() - this.onCooldown[1] >= this.cooldowns[1]){ // 2 key
+    if (keyIsDown(50) && millis() - this.onCooldown[1] >= this.cooldowns[1] && this.level >= 3){ // 2 key
       this.action = "Spell2";
       this.casting = true;
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
       this.onCooldown[1] = millis();
     }
-    if (keyIsDown(51) && millis() - this.onCooldown[2] >= this.cooldowns[2]){ // 3 key
+    if (keyIsDown(51) && millis() - this.onCooldown[2] >= this.cooldowns[2] && this.level >= 5){ // 3 key
       this.action = "Spell3";
       this.casting = true;
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
       this.onCooldown[2] = millis();
     }
-    if (keyIsDown(52) && millis() - this.onCooldown[3] >= this.cooldowns[3]){ // 4 key
+    if (keyIsDown(52) && millis() - this.onCooldown[3] >= this.cooldowns[3] && this.level >= 7){ // 4 key
       this.action = "Spell4";
       this.casting = true;
       this.hitEnemiesThisCast.clear();
       this.spellSpawnedThisCast = false;
       this.onCooldown[3] = millis();
     }
-    if (keyIsDown(53) && millis() - this.onCooldown[4] >= this.cooldowns[4]){ // 5 key
+    if (keyIsDown(53) && millis() - this.onCooldown[4] >= this.cooldowns[4] && this.level >= 9){ // 5 key
       this.action = "Spell5";
       this.casting = true;
       this.hitEnemiesThisCast.clear();
@@ -1038,7 +1045,7 @@ class Character {
     const itemHitbox = this.getItemHitbox();
     if (itemHitbox && this.currentRoom) {
       const isMace = this.curItem === "mace";
-      const itemDamage = isMace ? 2.5 : 1.5;
+      const itemDamage = isMace ? 2.5 * this.levelMultiplier : 1.5 * this.levelMultiplier;
       const maceRadius = 92;
       
       for (const enemy of this.currentRoom.enemies || []) {
@@ -1073,7 +1080,7 @@ class Character {
         x:this.x + 10 * this.direction, y: this.y, 
         direction: this.direction, 
         speed: 15,
-        damage: .5,
+        damage: .5 * this.levelMultiplier,
         radius:10,
         img: this.items[3],
         frameCount:8,
@@ -1090,7 +1097,7 @@ class Character {
         x:this.x + 10 * this.direction, y: this.y, 
         direction: this.direction, 
         speed: 9,
-        damage: .75,
+        damage: .75 * this.levelMultiplier,
         radius:12,
         img: this.items[4],
         frameCount:1,
@@ -1120,7 +1127,7 @@ class Character {
           y: this.y + 4,
           direction: this.direction,
           speed: 11,
-          damage: 1,
+          damage: 1 * this.levelMultiplier,
           radius: 16,
           img: this.fireballImg,
           frameCount: 5,
@@ -1172,7 +1179,7 @@ class Character {
             x: next.x,
             y: next.y,
             img: this.firePillarImg,
-            damage: 2,
+            damage: 2 * this.levelMultiplier,
             frameCount: 9,
             frameDuration: 75
           })
@@ -1186,7 +1193,7 @@ class Character {
       this.casting &&
       this.element === "ice" &&
       this.action === "Spell1" &&
-      this.currentFrame === 3 &&
+      this.currentFrame === 2 &&
       !this.spellSpawnedThisCast
     ) {
       this.spellSpawnedThisCast = true;
@@ -1196,10 +1203,12 @@ class Character {
           y: this.y + 2,
           direction: this.direction,
           img: this.iceBeamImg,
-          damage: 1,
+          endImg: this.iceBeamEnd,
+          damage: 1 * this.levelMultiplier,
           beamHeight: 26,
           duration: 350,
-          frameCount: 1 // Change if Ice 1_1.png is a multi-frame sprite sheet
+          frameCount: 5, // Change if Ice 1_1.png is a multi-frame sprite sheet
+          frameDuration:70
         })
       );
     }
@@ -1243,7 +1252,7 @@ class Character {
           y: this.y + 4,
           direction: this.direction,
           speed: 10,
-          damage: 1,
+          damage: 1 * this.levelMultiplier,
           radius: 14,
           img: this.sapSeedImg,
           frameCount: 1, 
@@ -1305,7 +1314,7 @@ class Character {
     const isGrassKnockbackSpell = this.element === "grass" && this.action === "Spell4";
     const isFireTickSpell = this.element === "fire" && this.action === "Spell3";
 
-    const damage = this.getSpellDamage();
+    const damage = this.getSpellDamage() * this.levelMultiplier;
     const now = millis();
 
     for (const enemy of enemies) {
@@ -1329,7 +1338,7 @@ class Character {
       if (isFireTickSpell) {
         const nextTickAt = this.hitEnemiesThisCast.get(enemy) ?? 0;
         if (now >= nextTickAt) {
-          enemy.takeDamage(0.35); 
+          enemy.takeDamage(0.55 * this.levelMultiplier); 
           this.hitEnemiesThisCast.set(enemy, now + 200); 
         }
         continue;

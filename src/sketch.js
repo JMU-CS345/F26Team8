@@ -18,6 +18,9 @@ let transition;
 let grassImg;
 let mages = [];
 let fireSpells = [];
+let introMusic;
+let shopMusic;
+let musicMuted = false;
 let classSelection;
 let isSelectingClass = true;
 let roomData;
@@ -28,6 +31,18 @@ let bossImages;
 let gold = 0;
 let experience = 0;
 let playerLevel = 1;
+let appliedStatsLevel = 1;
+let storedItem = "";
+let storedLevel;
+let storedGold;
+
+
+//Overworld stuff
+let overworld;
+let overworldImgs;
+let shopTransImg;
+let shopTransition;
+let pendingState = null; //scene switching
 
 function preload() {
   roomImg = loadImage("src/assets/Room2.png")
@@ -60,6 +75,7 @@ function preload() {
     loadImage("src/assets/Ice/I4.png"),
     loadImage("src/assets/Ice/I5.png"),
     loadImage("src/assets/Ice/Ice 1_1.png"),
+    loadImage("src/assets/Ice/Ice 1_2.png"),
   ];
   grassImages = [
     loadImage("src/assets/Grass/Mage3.png"),
@@ -77,6 +93,21 @@ function preload() {
     loadImage("src/assets/Ice/die.png"),
     loadImage("src/assets/Grass/die.png")
   ];
+
+  shopTransImg = loadImg("src/assets/ToShop.png");
+  overworldImgs = {
+    bg: loadImg("src/assets/Overworld/Overworld.png"),
+    shopkeeper: loadImg("src/assets/Overworld/Shopkeeper.png"),
+    sign: loadImg("src/assets/Overworld/Exit.png"),
+    sold: loadImg("src/assets/Overworld/Sold.png"),
+    mace: loadImg("src/assets/Overworld/mace.png"),
+    sword: loadImg("src/assets/Overworld/sword.png"),
+    sheild: loadImg("src/assets/Overworld/Shield.png"),
+    stick: loadImg("src/assets/Overworld/stick.png"),
+    healthPotion: loadImg("src/assets/Overworld/pot1.png"),
+    expPotion: loadImg("src/assets/Overworld/pot2.png"),
+  }
+
 
   ingameImages = [
     loadImage("src/assets/playerItems/maceUse.png"),
@@ -165,13 +196,7 @@ console.log(typeof TitleScreen);
 function setup() {
   createCanvas(960, 640); //width, height
 
-
-
-  console.log("Before title");
   titleScreen = new TitleScreen();
-  console.log("After title", titleScreen);
-
-
 
   // Generate the dungeon
 
@@ -179,15 +204,16 @@ function setup() {
 
   dungeon = new Dungeon();
   dungeon.generateDungeon();
-  console.log("temptrans:", typeof temptrans);
-  console.log("deathTrans:", deathTrans);
+  
   transition = new TempTrans(deathTrans);
+  shopTransition = new TempTrans(shopTransImg);
+  overworld = new Overworld(overworldImgs);
   // Create the room background renderer
   room = new Room(roomImg, roomData);
 
-  curItem = allItems[item];
+  curItem = "";
   // Create the player
-  character = new Character(fireImages, iceImages, grassImages, death, ingameImages , curItem);
+  character = new Character(fireImages, iceImages, grassImages, death, ingameImages , curItem, playerLevel);
 
   // Character class selection
   classSelection = new ClassSelection();
@@ -200,18 +226,69 @@ function setup() {
   introMusic = new Audio("src/assets/Audio/Intro.mp3");
   introMusic.loop = true;
 
+  shopMusic = new Audio("src/assets/Audio/OverworldV1.mp3");
+  shopMusic.loop = true;
+
   noSmooth(); // keep this last please
   pixelDensity(2);
   
 }
 
+
+function drawShop(){
+  background(35);
+  const frozen = shopTransition.transition !== "";
+  if (!frozen) overworld.update();
+  overworld.display();
+  drawGoldCounter();
+}
 function draw() {
   if (gameState == "title"){
     //background(255);
     titleScreen.drawTitleScreen();
-    return;
+  } else if (gameState === "shop"){
+    drawShop();
+  } else {
+    drawGame();
   }
 
+  updateDeathTransition();
+  updateShopTransition();
+}
+
+
+
+function drawGame(){
+  background(35);
+
+  
+   room.loadRoom(character.currentRoom, hasLivingEnemies(character.currentRoom));
+
+
+   if (isSelectingClass) {
+    classSelection.draw();
+    return;
+   }
+   const frozen = shopTransition.transition !== "";
+   if (!frozen) {
+    if (!character.dead) {
+      updateCurrentRoomEnemies();
+    }
+    character.movement(dungeon);
+    character.update();
+    updateCurrentRoomGold();
+   }
+  displayCurrentRoomGold();
+  displayCurrentRoomEnemies();
+  character.display();
+
+  drawHealth();
+  drawGoldCounter();
+  drawExperienceBar();
+  drawSpellBar();
+  statsUpdate();
+   
+}/*
   if (character.dead) {
     background(0);
     character.update();
@@ -238,6 +315,7 @@ function draw() {
     drawGoldCounter();
     drawExperienceBar();
     drawSpellBar();
+    statsUpdate();
   }
   
   if (isSelectingClass || !classSelection.finished) {
@@ -246,10 +324,6 @@ function draw() {
   }
   }
   
-
-  /*if (character.dead){
-
-  }*/
 
   if (character.dead && character.action === "death" && character.currentFrame === character.durations.length - 1 && transition.transition === ""){
     if (millis() - deathTime >= transition.deathdelay)
@@ -275,8 +349,64 @@ function draw() {
     }
   }
   
+} */
+
+
+
+
+function switchMusic(next) {
+  const from = next === "shop" ? introMusic : shopMusic;
+  const to = next === "shop" ? shopMusic : introMusic;
+  from.pause();
+  if (!musicMuted){
+    to.play.catch((err) => console.error("Audio failed:", err));
+  }
 }
 
+function changeState(next){
+  if (shopTransition.transition !== "") return;
+  pendingState = next;
+  shopTransition.start("shop");
+}
+
+function updateShopTransition(){
+  if (shopTransition.transition === "") return;
+
+  imageMode(CORNER);
+  shopTransition.update();
+
+  //covered screen supposedly
+  if (shopTransition.restarted && pendingState) {
+    if (pendingState === "shop") {
+      isSelectingClass = false;
+      overworld.enter();
+    }
+    switchMusic(pendingState);
+    gameState = pedingState;
+    pendingState = null;
+  }
+  if (shopTransition.finished){
+    shopTransition.reset();
+  }
+}
+
+function updateDeathTransition(){
+  if (character.dead && transition.transition === "" && millis() - deathTime >= transition.deathdelay){
+    transition.start("death");
+  }
+  
+  if (transition.transition !== ""){
+    imageMode(CORNER);
+    transition.update();
+
+    if (transition.restarted && character.dead){
+      restartRun();
+    }
+    if (transition.finished){
+      transition.reset();
+    }
+  }
+}
 
 
 // Give every generated room one randomly selected enemy, placed on its open floor.
@@ -341,7 +471,7 @@ function spawnEnemies() {
           { value: "slime-packed", weight: 25 }
         ]);
         const layer = roomGen.floorNumber || 1;
-        const hordeSize = (hordeType === "creepy-crawlies" ? 13 : hordeType === "slime-packed" ? 9 : 8) + layer * 2;
+        const hordeSize = (hordeType === "creepy-crawlies" ? 11 : hordeType === "slime-packed" ? 9 : 8) + layer * 2;
         const hordeFactory = hordeType === "rats"
           ? () => chooseWeighted([
             { value: () => new TackRat(enemyImages.tackRat, enemyImages.tackRatAttack), weight: 65 },
@@ -522,8 +652,16 @@ function drawHealth() {
     fill(i < character.health ? "#e84a5f" : "#777777");
     if (character.maxHealth === 1){
       rect(782 + 75, 18, 185, 18);
-    } else {
+    } else if (character.maxHealth == 5){
       rect(782 + i * (185 / character.maxHealth), 18, (185 / character.maxHealth) + 0.5, 18);
+    } else if (character.maxHealth == 7){
+      rect(777 + i * (185 / character.maxHealth), 18, (185 / character.maxHealth) + 0.5, 18);
+    } 
+    else if (character.maxHealth == 9){
+      rect(775 + i * (185 / character.maxHealth), 18, (185 / character.maxHealth) + 0.5, 18);
+    }
+    else if (character.maxHealth == 12){
+      rect(772 + i * (185 / character.maxHealth), 18, (185 / character.maxHealth) + 0.5, 18);
     }
   }
   image(healthbar, 740, 4, 210, 28);
@@ -559,24 +697,24 @@ function drawSpellBar(){
   switch (character.element){
     case "fire":
       spellIcon(ficons[0],0);
-      spellIcon(ficons[1],1);
-      spellIcon(ficons[2],2);
-      spellIcon(ficons[3],3);
-      spellIcon(ficons[4],4);
+      if (playerLevel >= 3) spellIcon(ficons[1],1);
+      if (playerLevel >= 5) spellIcon(ficons[2],2);
+      if (playerLevel >= 7) spellIcon(ficons[3],3);
+      if (playerLevel >= 9) spellIcon(ficons[4],4);
       break;
     case "grass":
       spellIcon(gicons[0],0);
-      spellIcon(gicons[1],1);
-      spellIcon(gicons[2],2);
-      spellIcon(gicons[3],3);
-      spellIcon(gicons[4],4);
+      if (playerLevel >= 3) spellIcon(gicons[1],1);
+      if (playerLevel >= 5) spellIcon(gicons[2],2);
+      if (playerLevel >= 7) spellIcon(gicons[3],3);
+      if (playerLevel >= 9) spellIcon(gicons[4],4);
       break;
     case "ice":
       spellIcon(iicons[0],0);
-      spellIcon(iicons[1],1);
-      spellIcon(iicons[2],2);
-      spellIcon(iicons[3],3);
-      spellIcon(iicons[4],4);
+      if (playerLevel >= 3) spellIcon(iicons[1],1);
+      if (playerLevel >= 5) spellIcon(iicons[2],2);
+      if (playerLevel >= 7) spellIcon(iicons[3],3);
+      if (playerLevel >= 9) spellIcon(iicons[4],4);
       break;
   }
   if (character.potionCount >=2){
@@ -615,6 +753,7 @@ function gainExperience(amount) {
   while (experience >= experienceRequiredForLevel()) {
     experience -= experienceRequiredForLevel();
     playerLevel++;
+    character.level++;
   }
 }
 
@@ -665,6 +804,28 @@ function damagePlayer(amount = 1, source = "contact") {
       roomGen.enemies = [];
     }
   }
+}
+
+function statsUpdate(){
+  if (playerLevel <= appliedStatsLevel) return;
+
+  for (let i = appliedStatsLevel + 1; i <= playerLevel; i++) {
+    if (i === 2 || i === 4 || i === 6 || i === 8 || i === 10 || i === 12 || i == 14 || i === 16 || i === 18 || i == 20) {
+      character.levelMultiplier += .10;
+    }
+
+    if (i === 4 || i === 8) {
+      character.health += 2;
+      character.maxHealth += 2;
+    }
+
+    if (i === 10) {
+      character.health += 3;
+      character.maxHealth += 3;
+    }
+  }
+
+  appliedStatsLevel = playerLevel;
 }
 
 function teleportToCurrentFloorBoss() {
@@ -757,6 +918,14 @@ function keyPressed() {
 
   if ((key === "e" || key === "E") && !isSelectingClass) {
     character.tryEnterHatch();
+  }
+  if ((key === "9") && !isSelectingClass) {
+    playerLevel = 10;
+    character.level = 10;
+  }
+  if ((key === "0") && !isSelectingClass) {
+    playerLevel += 1;
+    character.level += 1;
   }
 }
 
