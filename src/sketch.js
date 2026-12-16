@@ -34,6 +34,7 @@ let titleScreen;
 let gameState = "title";
 let enemyImages;
 let bossImages;
+let winImages;
 let gold = 0;
 let experience = 0;
 let playerLevel = 1;
@@ -201,6 +202,11 @@ function preload() {
     loadImage("src/assets/spellbar/2pot.png")
   ]
   deathTrans = loadImage("src/assets/deathTrans.png");
+  winImages = {
+    ice: loadImage("src/assets/win1.png"),
+    grass: loadImage("src/assets/win2.png"),
+    fire: loadImage("src/assets/win3.png")
+  };
   
 }
 //console.log(typeof TitleScreen);
@@ -266,6 +272,8 @@ function draw() {
   if (gameState == "title"){
     //background(255);
     titleScreen.drawTitleScreen();
+  } else if (gameState === "win") {
+    drawWinScreen();
   } else if (gameState === "shop"){
     drawShop();
   } else {
@@ -391,6 +399,21 @@ function switchMusic(next) {
   if (!musicMuted){
     to.play().catch((err) => console.error("Audio failed:", err));
   }
+}
+
+function drawWinScreen() {
+  background(25, 20, 32);
+  const winImage = winImages[character.element];
+  if (winImage) image(winImage, 120, 25, 720, 540);
+  push();
+  fill(255);
+  noStroke();
+  textAlign(CENTER, CENTER);
+  textSize(28);
+  text("You Win!", width / 2, 578);
+  textSize(18);
+  text("Press Enter to restart", width / 2, 613);
+  pop();
 }
 
 function updateTreasureRoomAudio() {
@@ -668,6 +691,9 @@ function removeDefeatedEnemies(roomGen) {
       roomGen.goldPickups.push(new GoldPickup(enemy.x, enemy.y, floor(random(1, 11))));
       gainExperience(enemy.experienceReward);
     }
+    if (roomGen.type === "final-boss" && enemy.type === "shop-cat") {
+      gameState = "win";
+    }
     return false;
   });
 }
@@ -914,6 +940,20 @@ function restartRun() {
   
 }
 
+function restartAfterVictory() {
+  dungeon.generateDungeon();
+  gold = 0;
+  experience = 0;
+  playerLevel = 1;
+  appliedStatsLevel = 1;
+  savedRun = null;
+  character = new Character(fireImages, iceImages, grassImages, death, ingameImages, "", playerLevel);
+  character.setRoom(dungeon.rooms[0]);
+  spawnEnemies();
+  isSelectingClass = false;
+  gameState = "game";
+}
+
 // Enemies can call this when they hit the player.
 function damagePlayer(amount = 1, source = "contact") {
   if (character.dead) return;
@@ -977,6 +1017,10 @@ function teleportToFinalBossArena() {
 
 
 function keyPressed() {
+  if (gameState === "win") {
+    if (key === "Enter" || keyCode === ENTER) restartAfterVictory();
+    return;
+  }
   if (gameState === "shop") return;
   if (gameState === "title") {
   if (titleScreen.handleKey(key)) startGame();
@@ -1095,4 +1139,13 @@ function drawEscape(){
     if (hasLivingEnemies(character.currentRoom)) return;
 
     image(escapeImg, 452, 272, 27*2, 50*2);
+    if (character.currentRoom.floorNumber === 1) {
+      push();
+      fill(255);
+      noStroke();
+      textAlign(CENTER, TOP);
+      textSize(13);
+      text("Press E to escape", 480, 376);
+      pop();
+    }
   }
