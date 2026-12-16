@@ -32,6 +32,24 @@ class Room {
 
     loadRoom(currentRoom, exitsLocked) {
         this.wallHitboxes = [];
+        this.exitsLocked = exitsLocked;
+        if(exitsLocked){
+            this.currentlyLocked = true;
+        }
+
+        if (this.currentlyLocked && !exitsLocked && !this.unlockAnimation){
+            this.unlockAnimation = true;
+            this.unlockFrame = 1;
+            this.lastUnlockFrameUpdate = millis();
+        }
+        if (this.unlockAnimation && millis() - this.lastUnlockFrameUpdate >= 100){
+            this.unlockFrame++;
+            if (this.unlockFrame > 3){
+                this.unlockFrame = 0;
+            }
+            this.lastUnlockFrameUpdate = millis();
+        }
+
         let roomType = this.roomData[this.getRoomType(currentRoom)];
         imageMode(CORNER);
         // Rows
@@ -100,6 +118,10 @@ class Room {
                 
             }
 
+        }
+        if (this.unlockAnimation && this.unlockFrame === 0) {
+            this.unlockAnimation = false;
+            this.currentlyLocked = false;
         }
     }
 
@@ -230,29 +252,26 @@ class Room {
                     break;
                 
             }
-        } else if (this.currentlyLocked == true && this.exitsLocked == false && !this.unlockAnimation){  
-            this.unlockAnimation = true;
-            this.unlockFrame = 0;
-            this.lastUnlockFrameUpdate = millis();
+        } else if (this.unlockAnimation){  
 
             switch (curTile){
                 case "TD":
-                    doorAnim(j,i,64, 128);
+                    this.doorAnim(j,i,64, 128);
                     break;
                 case "BD":
-                    doorAnim(j,i,64, 96);
+                    this.doorAnim(j,i,64, 96);
                     break;
                 case "SD1":
-                    doorAnim(j,i, 0, 96);
+                    this.doorAnim(j,i, 0, 96);
                     break;
                 case "SD1_1":
-                    doorAnim(j,i, 0, 128);
+                    this.doorAnim(j,i, 0, 128);
                     break;
                 case "SD2":
-                    doorAnim(j,i,64, 96);
+                    this.doorAnim(j,i,32, 96);
                     break;
                 case "SD2_1":
-                    doorAnim(j,i,32, 128);
+                    this.doorAnim(j,i,32, 128);
                     break;
                 
             }
@@ -282,20 +301,7 @@ class Room {
         }
     }
     doorAnim(j, i, locationx, locationy){
-        if (!this.unlockAnimation) return;
-        let doorDuration = 100;
-
-        if (millis() - this.lastUnlockFrameUpdate >= doorDuration) {
-            if (this.unlockFrame < 2) {
-                this.unlockFrame++;
-            }
-          this.lastunlockFrameUpdate = millis();
-      }
-      doorAdvance = this.unlockFrame * 96;
+      let doorAdvance = this.unlockFrame * 96;
       image(this.img, (j*64), (i*64), 64, 64, locationx + doorAdvance, locationy, 32, 32);
-      if (this.unlockFrame >= 2){
-        this.unlockAnimation = false;
-        this.currentlyLocked = false;
-      }
     }
 }
