@@ -46,6 +46,7 @@ class Character {
     this.lastframeUpdate = 0;
     this.casting = false;
 
+    this.inventory = inventory;
 
 
     // variables specifically for the items
@@ -58,10 +59,10 @@ class Character {
     this.itemSpawn = false;
     this.potionInUse = false;
     this.frisbeeActive = false;
-    this.maceUsesLeft = 3;
+    this.maceUsesLeft = 15;
     this.maceBroken = false;
     this.maceDamageAppliedThisSwing = false;
-    this.shieldUsesLeft = 5;
+    this.shieldUsesLeft = 10;
     this.shieldBroken = false;
 
 
@@ -84,6 +85,7 @@ class Character {
     this.showHitbox = false;
 
     this.currentRoom = null;
+    this.nextFloorRoom = null;
     this.visitedRooms = [];
     this.maxHealth = PLAYER_MAX_HEALTH;
     this.health = PLAYER_MAX_HEALTH;
@@ -352,7 +354,7 @@ class Character {
         if (this.currentHealFrame < 6) {
             this.currentHealFrame++;
             if (this.currentHealFrame == 2){
-              this.health = Math.min(this.maxHealth, this.health + 1);
+              this.health = Math.min(this.maxHealth, this.health + 4);
             }
           } else {
             this.potionInUse = false;
@@ -622,16 +624,20 @@ class Character {
     return this.health === 0;
   }
 
-  tryEnterHatch() {
+
+  //previously called tryEnterHatch
+  gameProgress() {
     const room = this.currentRoom;
     if (!room?.nextFloorRoom || (room.enemies || []).some(enemy => enemy.health > 0)) return false;
     if (Math.hypot(this.x + this.hitbox.offsetX - width / 2,
       this.y + this.hitbox.offsetY - height / 2) > 82) return false;
 
     this.projectiles = [];
-    this.currentRoom = room.nextFloorRoom;
-    this.x = width / 2 - this.hitbox.offsetX;
-    this.y = 72 - this.hitbox.offsetY;
+    this.nextFloorRoom = room.nextFloorRoom;
+    saveGame(this.nextFloorRoom);
+    //this.x = width / 2 - this.hitbox.offsetX;
+    //this.y = 72 - this.hitbox.offsetY;
+    changeState("shop");
     return true;
   }
 
@@ -811,7 +817,7 @@ class Character {
     textSize(16);
 
     if (this.currentRoom !== null) {
-      text(
+      /*text(
         "Room: " + this.currentRoom.type,
         15,
         15
@@ -823,7 +829,7 @@ class Character {
         this.currentRoom.y,
         15,
         35
-      );
+      );*/
     }
     
   }
