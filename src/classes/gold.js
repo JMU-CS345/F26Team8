@@ -23,16 +23,12 @@ class GoldPickup {
     push();
     noStroke();
     fill(125, 77, 15);
-    circle(this.x + 2, this.y + 3, this.radius * 2);
-    fill("#e5a927");
-    circle(this.x, this.y, this.radius * 2);
-    fill("#ffe58a");
-    circle(this.x - 3, this.y - 3, this.radius);
+
+   
     if (this.amount >= 100) {
-      fill("#fff2be");
-      textAlign(CENTER, CENTER);
-      textSize(14);
-      text("100", this.x, this.y - 27);
+      image(goldpad, this.x, this.y,64,64);
+    }else {
+      image(coin, this.x, this.y,20,16);
     }
     pop();
   }
@@ -61,7 +57,8 @@ class HealingPickup {
   display() {
     push();
     noStroke();
-    fill(30, 100, 48);
+    image(healpad,this.x,this.y,64,64);
+    /*fill(30, 100, 48);
     circle(this.x + 2, this.y + 3, this.radius * 2);
     fill("#45b85a");
     circle(this.x, this.y, this.radius * 2);
@@ -72,7 +69,7 @@ class HealingPickup {
     fill("#d9ffe0");
     textAlign(CENTER, CENTER);
     textSize(13);
-    text("HEAL", this.x, this.y - 29);
+    text("HEAL", this.x, this.y - 29);*/
     pop();
   }
 }
